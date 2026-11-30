@@ -483,12 +483,15 @@ export type ProductoOpcion = {
   detalle?: string | null;
   /** Precio de lista por moneda (USD = STANDARD, COP = MAYORISTA_NACIONAL), si se cargaron las listas. */
   precios?: Record<string, number>;
+  /** Precio en cada lista de precios (id de la lista → precio), solo si se pidió con `conTodasLasListas`. */
+  preciosPorLista?: Record<string, number>;
 };
 
 /** Productos activos del catálogo como opciones del selector de especies. `listas`: id de la lista de precios de cada moneda. */
 export function opcionesProducto(
   productos: Producto[],
   listas: Record<string, string> = {},
+  conTodasLasListas = false,
 ): ProductoOpcion[] {
   return productos
     .filter((p) => p.activo)
@@ -508,6 +511,7 @@ export function opcionesProducto(
             .filter(([, id]) => p.precios[id] != null)
             .map(([moneda, id]) => [moneda, p.precios[id]]),
         ),
+        ...(conTodasLasListas ? { preciosPorLista: p.precios } : {}),
       };
     });
 }

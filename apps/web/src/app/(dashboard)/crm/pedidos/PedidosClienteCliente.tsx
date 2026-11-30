@@ -49,8 +49,10 @@ import {
 import { useDetalle } from "../../compras/useDetalle";
 import { fijarReservaAction } from "../../sanidad/actions";
 import type { Reserva } from "@/lib/sanidad";
+import type { CotizacionDetalle } from "@/lib/crm";
 
 type Opcion = { id: string; nombre: string };
+type ListaRef = { id: string; nombre: string; moneda: string };
 /** `moneda`: la de sus pedidos sueltos (Colombia = COP, los demás = USD), igual que en la base. */
 type OpcionCliente = Opcion & { moneda: string };
 export type VentaOrigen = {
@@ -82,6 +84,7 @@ const ETIQUETAS_HISTORIAL: Record<string, string> = {
 export function PedidosClienteCliente({
   pedidos,
   productos,
+  listas,
   clientes,
   comerciales,
   abrirId,
@@ -92,6 +95,7 @@ export function PedidosClienteCliente({
 }: {
   pedidos: PedidoCliente[];
   productos: ProductoOpcion[];
+  listas: ListaRef[];
   clientes: OpcionCliente[];
   comerciales: Opcion[];
   abrirId: string | null;
@@ -312,6 +316,7 @@ export function PedidosClienteCliente({
             detalle={vista.detalle}
             desdeVenta={vista.detalle ? null : desdeVenta}
             productos={productos}
+            listas={listas}
             clientes={clientes}
             comerciales={comerciales}
             puedeAsignar={puedeAsignar}
@@ -580,6 +585,7 @@ function FormularioPedido({
   detalle,
   desdeVenta,
   productos,
+  listas,
   clientes,
   comerciales,
   puedeAsignar,
@@ -591,6 +597,7 @@ function FormularioPedido({
   detalle: PedidoClienteDetalle | null;
   desdeVenta: VentaOrigen | null;
   productos: ProductoOpcion[];
+  listas: ListaRef[];
   clientes: OpcionCliente[];
   comerciales: Opcion[];
   puedeAsignar: boolean;
@@ -734,6 +741,14 @@ function FormularioPedido({
         <legend className="mb-2 text-sm font-semibold text-texto">
           Especies
         </legend>
+        <LlenarPrecios
+          ventaId={desdeVenta?.id ?? p?.ventaId ?? null}
+          moneda={moneda}
+          listas={listas}
+          productos={productos}
+          lineas={lineas}
+          onChange={setLineas}
+        />
         <EditorLineas
           lineas={lineas}
           onChange={setLineas}
@@ -1033,4 +1048,76 @@ function StockPorProducto({
   for (const k of Object.keys(stock))
     stock[k].sort((a, b) => b.diasEnBodega - a.diasEnBodega);
   return <>{children(stock, cargando)}</>;
+}
+
+/**
+ * Llenar los precios del pedido desde la cotización que aprobó el cliente o desde una lista de precios (de la moneda del
+ * pedido). «Solo los vacíos» respeta lo escrito a mano; «Reemplazar todos» lo pisa.
+ */
+function LlenarPrecios({
+  ventaId,
+  moneda,
+  listas,
+  productos,
+  lineas,
+  onChange,
+}: {
+  ventaId: string | null;
+  moneda: string | null;
+  listas: ListaRef[];
+  productos: ProductoOpcion[];
+  lineas: LineaEditable[];
+  onChange: (lineas: LineaEditable[]) => void;
+}) {
+  const cotizacion = useDetalle<CotizacionDetalle>(ventaId ? `/api/crm/cotizaciones/por-venta/${ventaId}` : null);
+  const aprobada = cotizacion.datos?.cotizacion ? cotizacion.datos : null;
+  const opciones = [
+    ...(aprobada ? [{ id: "cotizacion", nombre: `Cotización aprobada ${aprobada.cotizacion.codigo}` }] : []),
+    ...listas.filter((l) => !moneda || l.moneda === moneda).map((l) => ({ id: l.id, nombre: `Lista ${l.nombre}` })),
+  ];
+  const [fuente, setFuente] = useState("");
+  const elegida = fuente || opciones[0]?.id || "";
+  const [aviso, setAviso] = useState<string | null>(null);
+  if (opciones.length === 0) return null;
+
+  const precioDe = (productoId: string): number | undefined =>
+    elegida === "cotizacion"
+      ? aprobada?.lineas.find((l) => l.productoId === productoId)?.precio
+      : productos.find((p) => p.id === productoId)?.preciosPorLista?.[elegida];
+  const llenar = (todos: boolean) => {
+    let n = 0;
+    const nuevas = lineas.map((l) => {
+      if (!l.productoId || (!todos && l.valor.trim() !== "")) return l;
+      const precio = precioDe(l.productoId);
+      if (precio == null) return l;
+      n++;
+      return { ...l, valor: String(precio) };
+    });
+    onChange(nuevas);
+    setAviso(n ? `Se llenaron ${n} precios.` : "No había precios para llenar con esa fuente.");
+  };
+
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-borde bg-superficie-alterna p-3 sm:flex-row sm:items-end">
+      <label className="flex flex-1 flex-col gap-1.5">
+        <span className="text-sm font-medium text-texto">Llenar precios desde</span>
+        <select value={elegida} onChange={(e) => setFuente(e.target.value)} className={selectClass}>
+          {opciones.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.nombre}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => llenar(false)} className={botonSecundarioClass}>
+          Solo los vacíos
+        </button>
+        <button type="button" onClick={() => llenar(true)} className={botonSecundarioClass}>
+          Reemplazar todos
+        </button>
+      </div>
+      {aviso ? <p className="text-xs text-texto-suave sm:basis-full">{aviso}</p> : null}
+    </div>
+  );
 }

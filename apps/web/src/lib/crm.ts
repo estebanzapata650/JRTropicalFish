@@ -359,3 +359,89 @@ export const ETIQUETAS_HISTORIAL_CRM: Record<string, string> = {
   FechaVencimiento: "Vence",
   Origen: "Origen",
 };
+
+// --- Cotizaciones y disponibilidad ---
+
+export const ESTADOS_COTIZACION: Record<string, string> = {
+  borrador: "Borrador",
+  enviada: "Enviada",
+  aprobada: "Aprobada",
+  rechazada: "Rechazada",
+  reemplazada: "Reemplazada",
+};
+
+export const tonoCotizacion = (estado: string): TonoEtiqueta =>
+  estado === "aprobada" ? "exito" : estado === "enviada" ? "info" : estado === "rechazada" ? "peligro" : "neutro";
+
+export type Cotizacion = {
+  id: string;
+  codigo: string;
+  oportunidadId: string;
+  oportunidadCodigo: string;
+  clienteId: string;
+  clienteNombre: string;
+  clienteEmail: string | null;
+  comercialId: string;
+  comercialNombre: string;
+  tipoVenta: string;
+  etapa: string;
+  version: number;
+  fecha: string;
+  validaHasta: string | null;
+  moneda: string;
+  listaPreciosId: string | null;
+  listaNombre: string | null;
+  estado: string;
+  notas: string | null;
+  enviadaEn: string | null;
+  respondidaEn: string | null;
+  ventaId: string | null;
+  ventaCodigo: string | null;
+  lineas: number;
+  peces: number;
+  total: number;
+  creadoEn: string;
+};
+
+export type CotizacionLinea = {
+  id: string;
+  orden: number;
+  productoId: string;
+  productoCodigo: string;
+  nombreCientifico: string;
+  nombreComun: string | null;
+  nombreEspanol: string | null;
+  talla: string | null;
+  cantidad: number;
+  precio: number;
+  nota: string | null;
+  total: number;
+};
+
+export type CotizacionDetalle = { cotizacion: Cotizacion; lineas: CotizacionLinea[] };
+
+export type DisponibilidadFila = {
+  productoId: string;
+  productoCodigo: string;
+  grupoNombre: string;
+  nombreCientifico: string;
+  nombreComun: string | null;
+  nombreEspanol: string | null;
+  talla: string | null;
+  bolsaMin: number | null;
+  bolsaMax: number | null;
+  enBodega: number;
+  comprometido: number;
+  proveedores: number;
+  precio: number | null;
+  libre: number;
+};
+
+export type ListadoDisponibilidad = {
+  listaPreciosId: string;
+  listaNombre: string;
+  moneda: string;
+  clienteId: string | null;
+  clienteNombre: string | null;
+  filas: DisponibilidadFila[];
+};

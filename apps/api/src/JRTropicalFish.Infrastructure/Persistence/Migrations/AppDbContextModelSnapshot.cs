@@ -778,6 +778,157 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                     b.ToTable("consecutivos", (string)null);
                 });
 
+            modelBuilder.Entity("JRTropicalFish.Domain.Crm.Cotizacion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("codigo");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<DateTime?>("EnviadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enviada_en");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<Guid?>("ListaPreciosId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lista_precios_id");
+
+                    b.Property<string>("Moneda")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("moneda");
+
+                    b.Property<string>("Notas")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("notas");
+
+                    b.Property<Guid>("OportunidadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("oportunidad_id");
+
+                    b.Property<DateTime?>("RespondidaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("respondida_en");
+
+                    b.Property<DateOnly?>("ValidaHasta")
+                        .HasColumnType("date")
+                        .HasColumnName("valida_hasta");
+
+                    b.Property<Guid?>("VentaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("venta_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cotizaciones");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cotizaciones_codigo");
+
+                    b.HasIndex("ListaPreciosId")
+                        .HasDatabaseName("ix_cotizaciones_lista_precios_id");
+
+                    b.HasIndex("OportunidadId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_cotizaciones_aprobada")
+                        .HasFilter("estado = 'aprobada'");
+
+                    b.HasIndex("VentaId")
+                        .HasDatabaseName("ix_cotizaciones_venta_id");
+
+                    b.HasIndex("OportunidadId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cotizaciones_oportunidad_id_version");
+
+                    b.ToTable("cotizaciones", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cotizaciones_estado", "estado IN ('borrador', 'enviada', 'aprobada', 'rechazada', 'reemplazada')");
+
+                            t.HasCheckConstraint("ck_cotizaciones_moneda", "moneda IN ('USD', 'COP')");
+
+                            t.HasCheckConstraint("ck_cotizaciones_version", "version >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("JRTropicalFish.Domain.Crm.CotizacionLinea", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("integer")
+                        .HasColumnName("cantidad");
+
+                    b.Property<Guid>("CotizacionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cotizacion_id");
+
+                    b.Property<string>("Nota")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("nota");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer")
+                        .HasColumnName("orden");
+
+                    b.Property<decimal>("Precio")
+                        .HasPrecision(14, 4)
+                        .HasColumnType("numeric(14,4)")
+                        .HasColumnName("precio");
+
+                    b.Property<Guid>("ProductoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("producto_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cotizaciones_lineas");
+
+                    b.HasIndex("ProductoId")
+                        .HasDatabaseName("ix_cotizaciones_lineas_producto_id");
+
+                    b.HasIndex("CotizacionId", "ProductoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cotizaciones_lineas_cotizacion_id_producto_id");
+
+                    b.ToTable("cotizaciones_lineas", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cotizaciones_lineas_valores", "cantidad > 0 AND precio >= 0");
+                        });
+                });
+
             modelBuilder.Entity("JRTropicalFish.Domain.Crm.MetaComercial", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5165,6 +5316,45 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_proveedor_centros_acopio_proveedores_proveedor_id");
+                });
+
+            modelBuilder.Entity("JRTropicalFish.Domain.Crm.Cotizacion", b =>
+                {
+                    b.HasOne("JRTropicalFish.Domain.Catalogos.ListaPrecios", null)
+                        .WithMany()
+                        .HasForeignKey("ListaPreciosId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cotizaciones_listas_precios_lista_precios_id");
+
+                    b.HasOne("JRTropicalFish.Domain.Crm.Oportunidad", null)
+                        .WithMany()
+                        .HasForeignKey("OportunidadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cotizaciones_oportunidades_oportunidad_id");
+
+                    b.HasOne("JRTropicalFish.Domain.Crm.Venta", null)
+                        .WithMany()
+                        .HasForeignKey("VentaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cotizaciones_ventas_venta_id");
+                });
+
+            modelBuilder.Entity("JRTropicalFish.Domain.Crm.CotizacionLinea", b =>
+                {
+                    b.HasOne("JRTropicalFish.Domain.Crm.Cotizacion", null)
+                        .WithMany()
+                        .HasForeignKey("CotizacionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cotizaciones_lineas_cotizaciones_cotizacion_id");
+
+                    b.HasOne("JRTropicalFish.Domain.Catalogos.Producto", null)
+                        .WithMany()
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cotizaciones_lineas_productos_producto_id");
                 });
 
             modelBuilder.Entity("JRTropicalFish.Domain.Crm.MetaComercial", b =>

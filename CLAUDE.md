@@ -59,6 +59,10 @@ cada tema está en `docs/`; aquí va lo necesario para no romper nada.
   medicamentos AQUAVET dosificados por litro de agua), costos de empaque por llenar con el equipo, costo de empaque de cada
   despacho con avisos de fuera de estándar, y DOA por forma de empaque (`/exportaciones/empaque`). El precio del pedido lo
   escribe el comercial (la lista solo se muestra de referencia).
+- **Disponibilidad y cotizaciones** (2026-11-30): el proceso comercial ahora es listado de disponibilidad (bodega libre +
+  ofertas de proveedores, PDF/Excel/correo) → **cotización** con versiones dentro de la oportunidad (PDF, envío) →
+  **aprobada** = gana la oportunidad y crea venta, pedido confirmado y, en exportación, embarque confirmado con las mismas
+  líneas. El pedido llena precios desde la cotización aprobada o una lista. Reglas en `docs/dominio/crm.md`.
 - **Buscador en los formularios** (`components/SelectorBuscable.tsx`): toda lista de registros (clientes,
   proveedores, productos, acuarios, usuarios…) filtra mientras se escribe, por texto o por iniciales.
 - **Sanidad** (2026-11-22, fase 1): **Mi día** del operario (llegadas con profilaxis sugerida, medicación con

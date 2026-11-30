@@ -283,9 +283,11 @@ recorrido detallado de cada módulo está en B2. Revisar cada una también a ~39
 | ✔ | Ruta | Qué probar |
 |---|---|---|
 | ☐ | `/crm` | Dashboard: ventas vs meta, embudo, alertas DOA |
-| ☐ | `/crm/pipeline` | Kanban; «Ganar» crea la venta |
+| ☐ | `/crm/pipeline` | Kanban; «Ganar» crea la venta; el ícono de documento abre las cotizaciones de la oportunidad |
+| ☐ | `/crm/disponibilidad` | Elegir cliente: listado con lo libre en bodega y lo de proveedores, precios de su lista; PDF, Excel, «Enviar al cliente»; marcar especies → «Cotizar» |
+| ☐ | `/crm/cotizaciones` · `/crm/cotizaciones/{id}` | Editar la cotización (precio vacío = lista), Enviar (la oportunidad pasa a Pre-invoice), Nueva versión, «Aprobada por el cliente» → crea venta, pedido confirmado y embarque |
 | ☐ | `/crm/ventas` | Venta nacional y de exportación |
-| ☐ | `/crm/pedidos` | Pedido de la venta o suelto: buscador por talla («oscar tigre» → 3 tallas), el precio lo escribe el comercial (la lista sale de referencia), picking y despacho |
+| ☐ | `/crm/pedidos` | Pedido de la venta o suelto: buscador por talla («oscar tigre» → 3 tallas), el precio lo escribe el comercial o se llena con «Llenar precios desde» (cotización aprobada o una lista), picking y despacho |
 | ☐ | `/crm/vuelos` | Torre de vuelos; la aerolínea se elige del maestro |
 | ☐ | `/crm/tareas` | Kanban de tareas con semáforo |
 | ☐ | `/crm/clientes` | Clientes; el aeropuerto se elige del maestro («toki» → NRT) |

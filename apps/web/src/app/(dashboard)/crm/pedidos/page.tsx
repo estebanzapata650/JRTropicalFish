@@ -51,7 +51,8 @@ export default async function PedidosClientePage({ searchParams }: { searchParam
   return (
     <PedidosClienteCliente
       pedidos={pedidos}
-      productos={opcionesProducto(productos, listaPorMoneda)}
+      productos={opcionesProducto(productos, listaPorMoneda, true)}
+      listas={listas.filter((l) => l.activo && !l.esCosto).map((l) => ({ id: l.id, nombre: l.nombre, moneda: l.moneda }))}
       clientes={clientes.filter((c) => c.estado !== "inactivo").map((c) => ({ id: c.id, nombre: `${c.codigo} · ${c.nombreEmpresa}`, moneda: c.pais === "Colombia" ? "COP" : "USD" }))}
       comerciales={comerciales.map((c) => ({ id: c.id, nombre: c.nombre }))}
       abrirId={abrirId}

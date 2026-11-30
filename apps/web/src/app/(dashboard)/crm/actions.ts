@@ -121,3 +121,36 @@ export async function guardarMetasAction(mes: string, metas: { comercialId: stri
 export async function guardarParametrosAction(datos: Cuerpo) {
   return ejecutar("/api/v1/crm/metricas/parametros", "PUT", datos, "No se pudieron guardar los parámetros.");
 }
+
+// --- Cotizaciones y disponibilidad ---
+
+export async function guardarCotizacionAction(id: string | null, datos: Cuerpo) {
+  return id
+    ? ejecutar(`/api/v1/crm/cotizaciones/${id}`, "PUT", datos, "No se pudo guardar la cotización.")
+    : ejecutar<{ id: string; codigo: string }>("/api/v1/crm/cotizaciones", "POST", datos, "No se pudo crear la cotización.");
+}
+
+export async function nuevaVersionCotizacionAction(id: string) {
+  return ejecutar<{ id: string; codigo: string }>(`/api/v1/crm/cotizaciones/${id}/version`, "POST", null, "No se pudo crear la versión.");
+}
+
+export async function enviarCotizacionAction(id: string, datos: Cuerpo) {
+  return ejecutar<{ mensaje: string }>(`/api/v1/crm/cotizaciones/${id}/enviar`, "POST", datos, "No se pudo enviar la cotización.");
+}
+
+export async function aprobarCotizacionAction(id: string, datos: Cuerpo) {
+  return ejecutar<{ ventaId: string; ventaCodigo: string; pedidoCodigo: string | null; embarqueId: string | null; embarqueCodigo: string | null; avisos: string[] }>(
+    `/api/v1/crm/cotizaciones/${id}/aprobar`, "POST", datos, "No se pudo aprobar la cotización.");
+}
+
+export async function rechazarCotizacionAction(id: string) {
+  return ejecutar(`/api/v1/crm/cotizaciones/${id}/rechazar`, "POST", null, "No se pudo rechazar la cotización.");
+}
+
+export async function eliminarCotizacionAction(id: string) {
+  return ejecutar(`/api/v1/crm/cotizaciones/${id}`, "DELETE", null, "No se pudo eliminar la cotización.");
+}
+
+export async function enviarDisponibilidadAction(datos: Cuerpo) {
+  return ejecutar<{ mensaje: string }>("/api/v1/crm/disponibilidad/enviar", "POST", datos, "No se pudo enviar el listado.");
+}

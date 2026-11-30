@@ -37,6 +37,8 @@ export function construirNavegacion(): ItemNavegacion[] {
       hijos: [
         { href: "/crm", label: "Dashboard", permiso: PERMISOS.METAS_LEER },
         { href: "/crm/pipeline", label: "Pipeline", permiso: PERMISOS.CRM_LEER },
+        { href: "/crm/disponibilidad", label: "Disponibilidad", permiso: PERMISOS.CRM_LEER },
+        { href: "/crm/cotizaciones", label: "Cotizaciones", permiso: PERMISOS.CRM_LEER },
         { href: "/crm/ventas", label: "Ventas", permiso: PERMISOS.CRM_LEER },
         { href: "/crm/pedidos", label: "Pedidos de clientes", permiso: PERMISOS.INVENTARIO_LEER },
         { href: "/crm/vuelos", label: "Torre de vuelos", permiso: PERMISOS.CRM_LEER },

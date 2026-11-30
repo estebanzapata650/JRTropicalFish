@@ -262,3 +262,116 @@ public class MetricasController(MetricasService service, IUsuarioActual usuario)
     public async Task<IActionResult> GuardarMetas(GuardarMetasRequest request, CancellationToken ct) =>
         (await service.GuardarMetasAsync(request, ct)).ARespuesta();
 }
+
+/// <summary>Cotizaciones de las oportunidades: crear, editar (borrador), versionar, enviar, aprobar (crea la venta) y rechazar.</summary>
+[ApiController]
+[Route("api/v1/crm/cotizaciones")]
+public class CotizacionesController(CotizacionService service, IUsuarioActual usuario) : CrmControllerBase(usuario)
+{
+    [HttpGet]
+    [RequierePermiso(Permisos.CrmLeer)]
+    public async Task<IActionResult> Listar([FromQuery] Guid? oportunidadId, CancellationToken ct) => Ok(await service.ListarAsync(Alcance, oportunidadId, ct));
+
+    [HttpGet("{id:guid}")]
+    [RequierePermiso(Permisos.CrmLeer)]
+    public async Task<IActionResult> Obtener(Guid id, CancellationToken ct) => (await service.ObtenerAsync(id, Alcance, ct)).ARespuesta();
+
+    /// <summary>La cotización aprobada de una venta (para llenar los precios del pedido). 204 si no tiene.</summary>
+    [HttpGet("por-venta/{ventaId:guid}")]
+    [RequierePermiso(Permisos.CrmLeer)]
+    public async Task<IActionResult> PorVenta(Guid ventaId, CancellationToken ct) =>
+        await service.AprobadaDeVentaAsync(ventaId, Alcance, ct) is { } c ? Ok(c) : NoContent();
+
+    [HttpGet("{id:guid}/historial")]
+    [RequierePermiso(Permisos.CrmLeer)]
+    public async Task<IActionResult> Historial(Guid id, CancellationToken ct) => Ok(await service.HistorialAsync(id, ct));
+
+    [HttpGet("{id:guid}/pdf")]
+    [RequierePermiso(Permisos.CrmLeer)]
+    public async Task<IActionResult> Pdf(Guid id, CancellationToken ct)
+    {
+        var r = await service.DocumentoAsync(id, Alcance, ct);
+        if (!r.Exitoso)
+        {
+            return ResultadoHttp.Error(r.Error!);
+        }
+
+        Response.Headers.CacheControl = "private, no-store";
+        return File(r.Valor.Contenido, r.Valor.TipoContenido, r.Valor.Nombre);
+    }
+
+    [HttpPost]
+    [RequierePermiso(Permisos.CrmVender)]
+    public async Task<IActionResult> Crear(GuardarCotizacionRequest request, CancellationToken ct) => RespuestaCreado(await service.CrearAsync(request, Alcance, ct));
+
+    [HttpPut("{id:guid}")]
+    [RequierePermiso(Permisos.CrmVender)]
+    public async Task<IActionResult> Actualizar(Guid id, GuardarCotizacionRequest request, CancellationToken ct) =>
+        (await service.ActualizarAsync(id, request, Alcance, ct)).ARespuesta();
+
+    [HttpPost("{id:guid}/version")]
+    [RequierePermiso(Permisos.CrmVender)]
+    public async Task<IActionResult> NuevaVersion(Guid id, CancellationToken ct) => RespuestaCreado(await service.NuevaVersionAsync(id, Alcance, ct));
+
+    [HttpPost("{id:guid}/enviar")]
+    [RequierePermiso(Permisos.CrmVender)]
+    public async Task<IActionResult> Enviar(Guid id, EnviarCotizacionRequest request, CancellationToken ct)
+    {
+        var r = await service.EnviarAsync(id, request, Alcance, ct);
+        return r.Exitoso ? Ok(new { mensaje = r.Valor }) : ResultadoHttp.Error(r.Error!);
+    }
+
+    /// <summary>El cliente aprobó: gana la oportunidad y crea la venta, el pedido y (exportación) el embarque.</summary>
+    [HttpPost("{id:guid}/aprobar")]
+    [RequierePermiso(Permisos.CrmVender)]
+    public async Task<IActionResult> Aprobar(Guid id, AprobarCotizacionRequest request, CancellationToken ct) =>
+        (await service.AprobarAsync(id, request, Alcance, ct)).ARespuesta();
+
+    [HttpPost("{id:guid}/rechazar")]
+    [RequierePermiso(Permisos.CrmVender)]
+    public async Task<IActionResult> Rechazar(Guid id, CancellationToken ct) => (await service.RechazarAsync(id, Alcance, ct)).ARespuesta();
+
+    [HttpDelete("{id:guid}")]
+    [RequierePermiso(Permisos.CrmVender)]
+    public async Task<IActionResult> Eliminar(Guid id, CancellationToken ct) => (await service.EliminarAsync(id, Alcance, ct)).ARespuesta();
+}
+
+/// <summary>Listado de disponibilidad para el cliente: bodega libre + ofertas de proveedores, con precios de una lista.</summary>
+[ApiController]
+[Route("api/v1/crm/disponibilidad")]
+public class DisponibilidadController(DisponibilidadService service, IUsuarioActual usuario) : CrmControllerBase(usuario)
+{
+    [HttpGet]
+    [RequierePermiso(Permisos.CrmLeer)]
+    public async Task<IActionResult> Listado([FromQuery] Guid? listaId, [FromQuery] Guid? clienteId, CancellationToken ct) =>
+        (await service.ListadoAsync(listaId, clienteId, ct)).ARespuesta();
+
+    [HttpGet("pdf")]
+    [RequierePermiso(Permisos.CrmLeer)]
+    public async Task<IActionResult> Pdf([FromQuery] Guid? listaId, [FromQuery] Guid? clienteId, CancellationToken ct) =>
+        Archivo(await service.PdfAsync(listaId, clienteId, ct));
+
+    [HttpGet("excel")]
+    [RequierePermiso(Permisos.CrmLeer)]
+    public async Task<IActionResult> Excel([FromQuery] Guid? listaId, [FromQuery] Guid? clienteId, CancellationToken ct) =>
+        Archivo(await service.ExcelAsync(listaId, clienteId, ct));
+
+    [HttpPost("enviar")]
+    [RequierePermiso(Permisos.CrmVender)]
+    public async Task<IActionResult> Enviar(EnviarDisponibilidadRequest request, CancellationToken ct)
+    {
+        var r = await service.EnviarAsync(request, Alcance, ct);
+        return r.Exitoso ? Ok(new { mensaje = r.Valor }) : ResultadoHttp.Error(r.Error!);
+    }
+
+    private IActionResult Archivo(Resultado<ArchivoDescarga> r)
+    {
+        if (!r.Exitoso)
+        {
+            return ResultadoHttp.Error(r.Error!);
+        }
+
+        Response.Headers.CacheControl = "private, no-store";
+        return File(r.Valor.Contenido, r.Valor.TipoContenido, r.Valor.Nombre);
+    }
+}

@@ -55,6 +55,40 @@ Etapas: `1. Prospección` → `2. Stocklist enviado` → `3. Pre-invoice` → `4
 3. Si es **exportación**, se crea el **tracking** en fase `1. Cuarentena`, con cajas reales =
    cajas estimadas y FOB = monto (si está en USD).
 
+### Disponibilidad → cotización → aprobación (2026-11-30)
+
+Es el proceso comercial: primero se le envía al cliente el listado de disponibilidad, después la cotización y, cuando la
+aprueba, se arma la venta.
+
+1. **Listado de disponibilidad** (`/crm/disponibilidad`):
+   - **En bodega**: lo sano (ubicado o en aclimatación) menos lo comprometido en pedidos confirmados o en preparación.
+   - **Por confirmar**: lo que ofrecen los proveedores en ofertas abiertas.
+   - **Precio**: el de la lista elegida. Por defecto, la del cliente o, si no tiene, STANDARD (exterior) o Mayorista
+     nacional (Colombia).
+   - **Salidas**: PDF y Excel, en inglés para el exterior y en español para Colombia, y envío por correo con los dos
+     adjuntos. Si se envía dentro de una oportunidad en prospección, esta pasa a **Stocklist**.
+2. **Cotización** (`/crm/cotizaciones`, consecutivo `COT-001`), siempre dentro de una oportunidad:
+   - **Cómo se arma**: con las especies marcadas en Disponibilidad o a mano. El precio vacío toma el de la lista de la
+     cotización (de la moneda de la oportunidad).
+   - **Edición y versiones**: solo el **borrador** se edita. Una vez enviada, los cambios van en una **versión nueva**
+     (v2, v3…), y al enviarla la versión enviada anterior queda **reemplazada**.
+   - **Enviar**: va por correo con el PDF («Quotation · Preinvoice» en inglés) o solo se marca como enviada (WhatsApp).
+     La oportunidad avanza a **Pre-invoice**.
+   - **Validaciones**: no se envía ni se aprueba una cotización sin especies o con alguna en precio 0.
+3. **Aprobada por el cliente**, con los mismos datos de «Ganar»: fecha de pago, origen, estado de pago y TRM. Al
+   aprobarla:
+   - la oportunidad toma el total de la cotización y se **gana**, lo que crea la venta y, en exportación, el tracking;
+   - se crea el **pedido confirmado** con las especies, cantidades y precios aprobados;
+   - en exportación se crea el **embarque confirmado** con las mismas líneas, listo para generar la proforma.
+
+   Solo hay **una cotización aprobada por oportunidad** (índice único).
+4. **Precios en el pedido**: el selector «Llenar precios desde» ofrece la cotización aprobada de la venta o una lista de
+   precios de la moneda del pedido, con dos opciones: «Solo los vacíos» o «Reemplazar todos». Escribirlos a mano sigue
+   siendo posible.
+
+Código: reglas en `ReglasCotizacion` (con pruebas), servicios `CotizacionService` y `DisponibilidadService`, funciones en
+la migración `FuncionesCotizaciones` y documentos en `DocumentosComerciales`.
+
 ### Moneda y TRM
 
 - Exportación se negocia en USD y nacional en COP por defecto (se puede cambiar).

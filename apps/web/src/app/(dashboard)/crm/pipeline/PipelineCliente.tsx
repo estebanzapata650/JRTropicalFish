@@ -4,7 +4,7 @@ import { SelectorBuscable } from "@/components/SelectorBuscable";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { History, Plus, Search } from "lucide-react";
+import { FileText, History, Plus, Search } from "lucide-react";
 import { Dialogo } from "@/components/Dialogo";
 import { DialogoConfirmacion } from "@/components/DialogoConfirmacion";
 import { HistorialRemoto } from "@/components/HistorialCambios";
@@ -487,6 +487,14 @@ function TarjetaOportunidad({
           </button>
         ) : null}
         <div className="ml-auto flex">
+          <Link
+            href={`/crm/cotizaciones?oportunidad=${o.id}`}
+            aria-label={`Cotizaciones de ${o.codigo}`}
+            title="Cotizaciones"
+            className="inline-flex size-11 items-center justify-center rounded-md text-texto-suave hover:bg-acento-suave hover:text-texto"
+          >
+            <FileText className="size-4" aria-hidden />
+          </Link>
           <BotonIcono
             accion="otra"
             icono={History}

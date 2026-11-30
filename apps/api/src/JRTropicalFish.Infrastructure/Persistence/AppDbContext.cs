@@ -852,6 +852,39 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasIndex(e => e.NombreEmpresa).IsUnique().HasFilter("eliminado_en IS NULL");
         });
 
+        modelBuilder.Entity<Cotizacion>(entity =>
+        {
+            entity.ToTable("cotizaciones", t =>
+            {
+                t.HasCheckConstraint("ck_cotizaciones_estado", EnLista("estado", EstadosCotizacion.Todos));
+                t.HasCheckConstraint("ck_cotizaciones_moneda", EnLista("moneda", Monedas.Todos));
+                t.HasCheckConstraint("ck_cotizaciones_version", "version >= 1");
+            });
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Codigo).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Moneda).HasMaxLength(3).IsRequired();
+            entity.Property(e => e.Estado).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Notas).HasMaxLength(2000);
+            entity.HasIndex(e => e.Codigo).IsUnique();
+            entity.HasIndex(e => new { e.OportunidadId, e.Version }).IsUnique();
+            // Una sola cotización aprobada por oportunidad.
+            entity.HasIndex(e => e.OportunidadId).IsUnique().HasFilter("estado = 'aprobada'").HasDatabaseName("ux_cotizaciones_aprobada");
+            entity.HasOne<Oportunidad>().WithMany().HasForeignKey(e => e.OportunidadId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ListaPrecios>().WithMany().HasForeignKey(e => e.ListaPreciosId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Venta>().WithMany().HasForeignKey(e => e.VentaId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<CotizacionLinea>(entity =>
+        {
+            entity.ToTable("cotizaciones_lineas", t => t.HasCheckConstraint("ck_cotizaciones_lineas_valores", "cantidad > 0 AND precio >= 0"));
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Precio).HasPrecision(14, 4);
+            entity.Property(e => e.Nota).HasMaxLength(300);
+            entity.HasIndex(e => new { e.CotizacionId, e.ProductoId }).IsUnique();
+            entity.HasOne<Cotizacion>().WithMany().HasForeignKey(e => e.CotizacionId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Producto>().WithMany().HasForeignKey(e => e.ProductoId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<Oportunidad>(entity =>
         {
             entity.ToTable("oportunidades", t =>

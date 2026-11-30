@@ -227,3 +227,54 @@ public class Consecutivo
 
     public int Ultimo { get; set; }
 }
+
+/// <summary>
+/// Cotización de una oportunidad: las especies, cantidades y precios que se le proponen al cliente. Puede tener varias
+/// versiones; al aprobarla se gana la oportunidad y se crean la venta, su pedido y (en exportación) el embarque.
+/// </summary>
+public class Cotizacion : EntidadBase
+{
+    public required string Codigo { get; set; }
+
+    public Guid OportunidadId { get; set; }
+
+    public int Version { get; set; } = 1;
+
+    public DateOnly Fecha { get; set; }
+
+    public DateOnly? ValidaHasta { get; set; }
+
+    public required string Moneda { get; set; }
+
+    /// <summary>Lista de precios con la que se armó (referencia).</summary>
+    public Guid? ListaPreciosId { get; set; }
+
+    /// <summary><see cref="EstadosCotizacion"/>.</summary>
+    public required string Estado { get; set; }
+
+    public string? Notas { get; set; }
+
+    public DateTime? EnviadaEn { get; set; }
+
+    public DateTime? RespondidaEn { get; set; }
+
+    /// <summary>La venta que se creó al aprobarla.</summary>
+    public Guid? VentaId { get; set; }
+}
+
+public class CotizacionLinea
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid CotizacionId { get; set; }
+
+    public int Orden { get; set; }
+
+    public Guid ProductoId { get; set; }
+
+    public int Cantidad { get; set; }
+
+    public decimal Precio { get; set; }
+
+    public string? Nota { get; set; }
+}

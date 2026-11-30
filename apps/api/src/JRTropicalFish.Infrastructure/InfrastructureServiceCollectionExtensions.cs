@@ -73,6 +73,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ServicioAuditoria>();
         services.AddSingleton<IGeneradorInformePdf, GeneradorInformePdfQuestPdf>();
         services.AddSingleton<IGeneradorInformeAunapExcel, GeneradorInformeAunapExcel>();
+        services.AddSingleton<IGeneradorTablaExcel, GeneradorTablaExcel>();
         RegistrarAlmacenArchivos(services, configuration);
         RegistrarCorreo(services, configuration);
 
@@ -122,6 +123,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IAunapRepository, AunapRepository>();
         services.AddScoped<AunapService>();
         services.AddScoped<IEmpaqueRepository, EmpaqueRepository>();
+        services.AddScoped<ICotizacionRepository, CotizacionRepository>();
+        services.AddScoped<CotizacionService>();
+        services.AddScoped<DisponibilidadService>();
         services.AddScoped<EmpaqueService>();
         services.AddScoped<ConfiguracionExportacionService>();
         services.AddScoped<EmbarqueService>();

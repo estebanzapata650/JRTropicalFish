@@ -142,3 +142,18 @@ public static class Prioridades
 
     public static readonly IReadOnlyList<string> Todos = [Alta, Media, Baja];
 }
+
+/// <summary>
+/// Cotización (preinvoice en exportación). Borrador se edita; enviada espera respuesta; aprobada crea la venta;
+/// reemplazada = hay una versión más nueva; rechazada = el cliente no la aceptó.
+/// </summary>
+public static class EstadosCotizacion
+{
+    public const string Borrador = "borrador";
+    public const string Enviada = "enviada";
+    public const string Aprobada = "aprobada";
+    public const string Rechazada = "rechazada";
+    public const string Reemplazada = "reemplazada";
+
+    public static readonly IReadOnlyList<string> Todos = [Borrador, Enviada, Aprobada, Rechazada, Reemplazada];
+}
