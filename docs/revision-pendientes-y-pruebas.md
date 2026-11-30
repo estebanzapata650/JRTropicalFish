@@ -51,6 +51,13 @@
 | ☐ | **Qué aditivos lleva cada especie** y si la dosis de empaque es la misma de la ficha del medicamento | Con el veterinario |
 | ☐ | Después de unos despachos con DOA, revisar **DOA por empaque** y ajustar los estándares | Exportaciones → Empaque → DOA por empaque |
 
+## A3c. Datos de prueba que hay que borrar antes de migrar la información oficial
+
+| ✔ | Qué | Detalle |
+|---|---|---|
+| ☐ | Lotes de prueba **LOT-0696 a LOT-0702** (saldo inicial del 30/11/2026) | Stock creado para recorrer el pedido PC-0001: LO045 (A102, 50), LO055 (A103, 50), LO225 (A104, 50), LO272 (A105, 10), LO290 (A106, 100), LO310 (A107, 100) y PT090 (A109, 16) |
+| ☐ | Venta **VTA-803** (Thai Sun Sea Trading) y su pedido **PC-0001**, con el embarque que se le cree | Creados para probar la ruta completa |
+
 ## A4. Huecos de integración (para decidir en las pruebas con el equipo)
 
 | ✔ | Hueco | Qué pasa hoy |
@@ -79,6 +86,36 @@
 ---
 
 # Parte B. Guía de pruebas
+
+## Antes de empezar: venta, pedido y embarque
+
+Son tres caras del mismo despacho: la **venta** es el negocio, el **pedido** es lo que sale de bodega y el
+**embarque** son los papeles del envío al exterior.
+
+| | **Venta** (`/crm/ventas`) | **Pedido** (`/crm/pedidos`) | **Embarque** (`/exportaciones`) |
+|---|---|---|---|
+| Qué es | El negocio cerrado con el cliente | Lo que bodega tiene que sacar | El envío al exterior y sus documentos |
+| Quién lo usa | Comercial y gerencia | Bodega | Comercial y logística de exportación |
+| Qué registra | Cliente, comercial, tipo (nacional o exportación), total, moneda, TRM, estado del pago | Especies, cantidades, precio por especie y lo despachado | Especies, cajas, vuelo, AWB, empaque caja por caja, DOA y trámites (proforma, VUCE, DEX, CITES) |
+| Para qué sirve | Metas, comisiones, dashboard, torre de vuelos | Picking: de qué lote y acuario sale cada pez; descuenta el stock | Preinvoice, flete, orden de cargue, packing list, factura, nota crédito, balance e informe AUNAP |
+| Mueve stock | No | **Sí**, al despachar | No |
+| Cuándo existe | Siempre que se vende | Siempre que se despacha | **Solo en exportación** |
+
+**Cómo se encadenan:**
+
+- **Venta de exportación**:
+  1. Se crea la **venta** en Comercial.
+  2. Desde la venta se crea el **embarque**: especies, preinvoice y trámites.
+  3. El embarque crea y actualiza solo el **pedido**, y bodega hace el picking.
+  4. Al facturar el embarque se actualizan la venta (total y cajas) y la torre de vuelos.
+- **Venta nacional**: venta → su pedido. No hay embarque, porque no hay documentos de exportación.
+- **Pedido suelto**: solo el pedido, sin venta. Es para salidas puntuales y no cuenta en las metas.
+
+En pocas palabras:
+
+- **La venta** dice cuánto se vendió y a quién.
+- **El pedido** dice qué peces salen de bodega.
+- **El embarque** lleva los papeles para que salgan del país.
 
 ## B0. Preparación
 
