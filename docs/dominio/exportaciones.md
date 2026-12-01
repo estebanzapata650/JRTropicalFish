@@ -30,6 +30,15 @@ hace el picking y el despacho de stock contra las mismas líneas (ver [`inventar
 Cada documento se ve, se descarga o **se envía por correo** al cliente (PDF adjunto; queda registro). Con el
 proveedor de correo `Disco` (desarrollo) el correo y el PDF se guardan en disco, no salen a internet.
 
+También **por WhatsApp**: el diálogo «Enviar» descarga el PDF y abre `wa.me` con el número del cliente y un mensaje en
+inglés. WhatsApp no recibe adjuntos por enlace, así que el comercial arrastra el PDF al chat. El envío queda registrado
+con el proveedor «WhatsApp» y sin confirmación de entrega. Adjuntarlo de forma automática exigiría la API de WhatsApp
+Business de Meta, que es de pago y requiere verificación.
+
+El número sale de la ficha del cliente. Los importados del Excel vienen como `indicativo-número-extensión`
+(`66-089504912-0`): se toma el indicativo y el número sin ceros iniciales, y se ignora la extensión (`numeroWhatsapp`
+en `lib/crm.ts`). El diálogo muestra el número con el que se abrirá el chat.
+
 ## Cálculos (`Application/Exportaciones/ReglasEmbarque.cs`, mismas fórmulas del Excel)
 
 - **Preinvoice** = Σ cantidad × precio − descuento % + cajas × precio del tipo + heat packs (uno por piso de

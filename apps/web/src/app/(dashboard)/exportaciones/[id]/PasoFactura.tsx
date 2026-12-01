@@ -103,7 +103,7 @@ export function PasoFactura({ d, cajas, editable, puedeGestionar }: { d: Embarqu
           ) : null}
           {!e.facturaNumero && e.estado !== "empacado" ? <p className="text-xs text-texto-suave">Se emite cuando el embarque está empacado.</p> : null}
           {error ? <p className="text-sm text-peligro">{error}</p> : null}
-          <BotonesDocumento embarqueId={e.id} tipo="factura" correoCliente={d.clienteEmail} puedeEnviar={puedeGestionar} onEnviado={setAviso} />
+          <BotonesDocumento embarqueId={e.id} tipo="factura" correoCliente={d.clienteEmail} whatsappCliente={d.clienteWhatsapp} puedeEnviar={puedeGestionar} onEnviado={setAviso} />
         </section>
       </div>
 
@@ -233,7 +233,7 @@ export function PasoDoa({ d, puede }: { d: EmbarqueDetalle; puede: boolean }) {
             { concepto: `Total nota crédito (${n.muertos.toLocaleString("es-CO")} peces)`, total: n.total, fuerte: true },
           ]}
         />
-        <BotonesDocumento embarqueId={d.embarque.id} tipo="nota_credito" correoCliente={d.clienteEmail} puedeEnviar={puede && n.total > 0} onEnviado={setAviso} />
+        <BotonesDocumento embarqueId={d.embarque.id} tipo="nota_credito" correoCliente={d.clienteEmail} whatsappCliente={d.clienteWhatsapp} puedeEnviar={puede && n.total > 0} onEnviado={setAviso} />
       </section>
     </div>
   );
@@ -288,7 +288,7 @@ export function PasoBalance({ d, puede }: { d: EmbarqueDetalle; puede: boolean }
           {error ? <p className="text-sm text-peligro">{error}</p> : null}
         </div>
       </div>
-      <BotonesDocumento embarqueId={d.embarque.id} tipo="balance" correoCliente={d.clienteEmail} puedeEnviar={puede} onEnviado={setAviso} />
+      <BotonesDocumento embarqueId={d.embarque.id} tipo="balance" correoCliente={d.clienteEmail} whatsappCliente={d.clienteWhatsapp} puedeEnviar={puede} onEnviado={setAviso} />
     </div>
   );
 }

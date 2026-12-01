@@ -84,7 +84,7 @@ export function PasoFlete({ d, puede, puedeEnviar }: { d: EmbarqueDetalle; puede
               { concepto: "Flete estimado (AWB)", total: f.total, fuerte: true },
             ]}
           />
-          <BotonesDocumento embarqueId={d.embarque.id} tipo="flete" correoCliente={d.clienteEmail} puedeEnviar={puedeEnviar} onEnviado={setAviso} />
+          <BotonesDocumento embarqueId={d.embarque.id} tipo="flete" correoCliente={d.clienteEmail} whatsappCliente={d.clienteWhatsapp} puedeEnviar={puedeEnviar} onEnviado={setAviso} />
         </section>
 
         <form

@@ -274,6 +274,7 @@ export type EmbarqueDetalle = {
   envios: Envio[];
   calculos: Calculos;
   clienteEmail: string | null;
+  clienteWhatsapp: string | null;
 };
 
 // --- AUNAP ---

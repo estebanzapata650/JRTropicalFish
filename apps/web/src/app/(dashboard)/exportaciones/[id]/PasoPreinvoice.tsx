@@ -131,7 +131,7 @@ export function PasoPreinvoice({
         <BotonesDocumento
           embarqueId={d.embarque.id}
           tipo="preinvoice"
-          correoCliente={d.clienteEmail}
+          correoCliente={d.clienteEmail} whatsappCliente={d.clienteWhatsapp}
           puedeEnviar={puedeGestionar}
           onEnviado={setAviso}
         />
@@ -569,26 +569,29 @@ function Especies({
           Especies ({lineas.length})
         </h2>
         <p className="text-sm text-texto-suave">
-          Precio vacío = el de la lista. Fracción de caja (0,25 · 0,5 · 1) y
-          empaque (&quot;2*140&quot;) arman la orden de cargue. Se sincronizan
-          con el pedido de cliente.
+          <strong className="font-medium text-texto">Peces</strong> y{" "}
+          <strong className="font-medium text-texto">precio por pez</strong> (vacío = el de la lista).{" "}
+          <strong className="font-medium text-texto">Fracción de caja</strong>: qué parte de una caja ocupa la especie
+          (0,25 = un cuarto, 0,5 = media, 1 = caja entera).{" "}
+          <strong className="font-medium text-texto">Empaque</strong>: bolsas × peces por bolsa (2*140 = 2 bolsas de 140
+          peces). Los dos arman la orden de cargue. Todo se sincroniza con el pedido de cliente.
         </p>
       </div>
       <ul className="flex flex-col gap-3">
         {lineas.map((l, i) => (
           <li
             key={l.clave}
-            className="grid grid-cols-2 gap-2 rounded-md border border-borde p-3 lg:grid-cols-[2.5fr_6rem_6rem_5rem_6rem_1.5fr_auto] lg:items-center"
+            className="grid grid-cols-2 gap-2 rounded-md border border-borde p-3 lg:grid-cols-[2.5fr_6rem_7rem_6rem_6rem_1.5fr_auto] lg:items-end"
           >
-            <div className="col-span-2 lg:col-span-1">
+            <CampoFila etiqueta="Especie" cabecera={i === 0} className="col-span-2 lg:col-span-1">
               <SelectorProducto
                 productos={productos}
                 valor={l.productoId}
                 onChange={(id) => cambiar(l.clave, { productoId: id })}
                 etiqueta={`Especie ${i + 1}`}
               />
-            </div>
-            <CampoFila etiqueta="Cantidad">
+            </CampoFila>
+            <CampoFila etiqueta="Peces" cabecera={i === 0}>
               <input
                 aria-label={`Cantidad ${i + 1}`}
                 type="number"
@@ -602,27 +605,27 @@ function Especies({
                 className={inputClass}
               />
             </CampoFila>
-            <CampoFila etiqueta="Precio USD (vacío = lista)">
+            <CampoFila etiqueta="Precio USD" cabecera={i === 0}>
               <input
                 aria-label={`Precio USD ${i + 1}`}
                 type="number"
                 inputMode="decimal"
                 min={0}
                 step="0.0001"
-                placeholder="Precio lista"
+                placeholder="De la lista"
                 value={l.precio}
                 onChange={(ev) => cambiar(l.clave, { precio: ev.target.value })}
                 className={inputClass}
               />
             </CampoFila>
-            <CampoFila etiqueta="Fracción de caja">
+            <CampoFila etiqueta="Fracción de caja" cabecera={i === 0}>
               <input
                 aria-label={`Fracción de caja ${i + 1}`}
                 type="number"
                 inputMode="decimal"
                 min={0}
                 step="0.25"
-                placeholder="Caja"
+                placeholder="Ej. 0,5"
                 value={l.fraccion}
                 onChange={(ev) =>
                   cambiar(l.clave, { fraccion: ev.target.value })
@@ -630,10 +633,10 @@ function Especies({
                 className={inputClass}
               />
             </CampoFila>
-            <CampoFila etiqueta="Empaque">
+            <CampoFila etiqueta="Empaque (bolsas*peces)" cabecera={i === 0}>
               <input
                 aria-label={`Empaque ${i + 1}`}
-                placeholder="2*140"
+                placeholder="Ej. 2*140"
                 maxLength={60}
                 value={l.empaque}
                 onChange={(ev) =>
@@ -642,14 +645,15 @@ function Especies({
                 className={inputClass}
               />
             </CampoFila>
-            <input
-              aria-label={`Nota ${i + 1}`}
-              placeholder="Nota"
-              maxLength={300}
-              value={l.nota}
-              onChange={(ev) => cambiar(l.clave, { nota: ev.target.value })}
-              className={`${inputClass} col-span-2 lg:col-span-1`}
-            />
+            <CampoFila etiqueta="Nota (opcional)" cabecera={i === 0} className="col-span-2 lg:col-span-1">
+              <input
+                aria-label={`Nota ${i + 1}`}
+                maxLength={300}
+                value={l.nota}
+                onChange={(ev) => cambiar(l.clave, { nota: ev.target.value })}
+                className={inputClass}
+              />
+            </CampoFila>
             <div className="col-span-2 flex justify-end gap-1 lg:col-span-1">
               <button
                 type="button"

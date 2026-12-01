@@ -126,8 +126,23 @@ export const listaOpciones = opciones;
  * prefijo internacional `00` (como viene en el Excel: `0031-105912173-0`) se quita.
  */
 export function enlaceWhatsapp(telefono: string | null | undefined): string | null {
-  const digitos = (telefono?.replace(/\D/g, "") ?? "").replace(/^0+/, "");
-  return digitos.length >= 7 ? `https://wa.me/${digitos}` : null;
+  const digitos = numeroWhatsapp(telefono);
+  return digitos ? `https://wa.me/${digitos}` : null;
+}
+
+/**
+ * Número internacional en dígitos, como lo pide WhatsApp, o null si no alcanza. Los clientes importados del Excel traen
+ * `indicativo-número-extensión` (`66-089504912-0`, `502-58565046-`, `000-1703895799` sin indicativo aparte): se toman el
+ * indicativo y el número sin sus ceros iniciales (el 0 de marcación nacional no va en WhatsApp) y se ignora la extensión.
+ * Cualquier otro formato: solo los dígitos, sin el prefijo internacional `00`.
+ */
+export function numeroWhatsapp(telefono: string | null | undefined): string | null {
+  const texto = (telefono ?? "").trim();
+  const excel = /^(\d+)-(\d+)-(\d*)$/.exec(texto);
+  const digitos = excel
+    ? excel[1].replace(/^0+/, "") + excel[2].replace(/^0+/, "")
+    : texto.replace(/\D/g, "").replace(/^0+/, "");
+  return digitos.length >= 7 ? digitos : null;
 }
 
 export function enlaceLlamada(telefono: string | null | undefined): string | null {

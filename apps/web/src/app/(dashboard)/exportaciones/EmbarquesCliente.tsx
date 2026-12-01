@@ -147,7 +147,13 @@ export function EmbarquesCliente({
         </EncabezadoTabla>
         <tbody>
           {visibles.map((e) => (
-            <tr key={e.id} className="border-b border-borde last:border-0">
+            <tr
+              key={e.id}
+              onClick={(ev) => {
+                if (!(ev.target as HTMLElement).closest("a,button")) router.push(`/exportaciones/${e.id}`);
+              }}
+              className="cursor-pointer border-b border-borde last:border-0 hover:bg-acento-suave"
+            >
               <td className="px-4 py-3">
                 <Link
                   href={`/exportaciones/${e.id}`}

@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { History, PackageOpen, PlaneTakeoff, Plus, Search } from "lucide-react";
+import { History, Plus, Search } from "lucide-react";
 import { Dialogo } from "@/components/Dialogo";
 import { HistorialRemoto } from "@/components/HistorialCambios";
 import { PageHeader } from "@/components/PageHeader";
@@ -31,10 +31,15 @@ export function VentasCliente({
   comerciales,
   puedeGestionar,
   puedeAsignar,
+  relacionados,
+  busquedaInicial,
   verPedidos,
   verExportaciones,
   hoy,
 }: {
+  /** Por venta: su cotización aprobada, su pedido y su embarque (si existen). */
+  relacionados: Relacionados;
+  busquedaInicial: string;
   ventas: Venta[];
   clientes: ClienteOpcion[];
   comerciales: Comercial[];
@@ -49,7 +54,7 @@ export function VentasCliente({
   const router = useRouter();
   const [pestana, setPestana] = useState<Pestana>("todas");
   const [soloPendientes, setSoloPendientes] = useState(false);
-  const [busqueda, setBusqueda] = useState("");
+  const [busqueda, setBusqueda] = useState(busquedaInicial);
   const [editando, setEditando] = useState<Venta | null>(null);
   const [creando, setCreando] = useState(false);
   const [historialDe, setHistorialDe] = useState<Venta | null>(null);
@@ -168,6 +173,12 @@ export function VentasCliente({
                   {v.codigo} · {v.tipoVenta === "exportacion" ? "Exportación" : "Nacional"}
                   {v.oportunidadCodigo ? ` · ${v.oportunidadCodigo}` : ` · ${ORIGENES_CANAL[v.origenCanal]}`}
                 </p>
+                <EnlacesVenta
+                  venta={v}
+                  rel={relacionados[v.id] ?? {}}
+                  verPedidos={verPedidos}
+                  verExportaciones={verExportaciones}
+                />
               </td>
               <td className="hidden px-4 py-3 whitespace-nowrap text-texto md:table-cell">{fecha(v.fechaPedido)}</td>
               <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
@@ -188,26 +199,6 @@ export function VentasCliente({
               </td>
               <td className="px-4 py-3">
                 <div className="flex justify-end">
-                  {verExportaciones && v.tipoVenta === "exportacion" ? (
-                    <Link
-                      href={`/exportaciones?venta=${v.id}`}
-                      title={`Embarque y documentos de ${v.codigo}`}
-                      aria-label={`Embarque y documentos de ${v.codigo}`}
-                      className="rounded-md p-2 text-texto-suave transition-colors hover:bg-acento-suave hover:text-texto"
-                    >
-                      <PlaneTakeoff className="size-4" aria-hidden />
-                    </Link>
-                  ) : null}
-                  {verPedidos ? (
-                    <Link
-                      href={`/crm/pedidos?venta=${v.id}`}
-                      title={`Pedido de bodega de ${v.codigo}`}
-                      aria-label={`Pedido de bodega de ${v.codigo}`}
-                      className="rounded-md p-2 text-texto-suave transition-colors hover:bg-acento-suave hover:text-texto"
-                    >
-                      <PackageOpen className="size-4" aria-hidden />
-                    </Link>
-                  ) : null}
                   <BotonIcono accion="otra" icono={History} etiqueta={`Historial de ${v.codigo}`} onClick={() => setHistorialDe(v)} />
                   {puedeGestionar ? <BotonIcono accion="editar" etiqueta={`Editar ${v.codigo}`} onClick={() => setEditando(v)} /> : null}
                 </div>
@@ -246,4 +237,60 @@ export function VentasCliente({
       </Dialogo>
     </div>
   );
+}
+
+export type Relacionados = Record<
+  string,
+  { cotizacion?: { id: string; codigo: string }; pedido?: { id: string; codigo: string }; embarque?: { id: string; codigo: string } }
+>;
+
+/**
+ * Lo que nació de la venta, con nombre: cotización, pedido y embarque abren el existente; si falta el pedido o el embarque
+ * se ofrece crearlo con un texto que lo dice («Crear pedido»), para no crear uno sin querer.
+ */
+function EnlacesVenta({
+  venta,
+  rel,
+  verPedidos,
+  verExportaciones,
+}: {
+  venta: Venta;
+  rel: Relacionados[string];
+  verPedidos: boolean;
+  verExportaciones: boolean;
+}) {
+  const enlace = "rounded px-1 py-0.5 whitespace-nowrap text-xs font-medium text-acento hover:bg-acento-suave hover:underline";
+  const crear = "rounded px-1 py-0.5 whitespace-nowrap text-xs text-texto-suave hover:bg-acento-suave hover:text-texto";
+  const items: React.ReactNode[] = [];
+  if (rel.cotizacion)
+    items.push(
+      <Link key="cot" href={`/crm/cotizaciones/${rel.cotizacion.id}`} className={enlace}>
+        Cotización {rel.cotizacion.codigo}
+      </Link>,
+    );
+  if (verPedidos)
+    items.push(
+      rel.pedido ? (
+        <Link key="ped" href={`/crm/pedidos?id=${rel.pedido.id}`} className={enlace}>
+          Pedido {rel.pedido.codigo}
+        </Link>
+      ) : (
+        <Link key="ped" href={`/crm/pedidos?venta=${venta.id}`} className={crear}>
+          + Crear pedido
+        </Link>
+      ),
+    );
+  if (verExportaciones && venta.tipoVenta === "exportacion")
+    items.push(
+      rel.embarque ? (
+        <Link key="emb" href={`/exportaciones/${rel.embarque.id}`} className={enlace}>
+          Embarque {rel.embarque.codigo}
+        </Link>
+      ) : (
+        <Link key="emb" href={`/exportaciones?venta=${venta.id}`} className={crear}>
+          + Crear embarque
+        </Link>
+      ),
+    );
+  return items.length ? <p className="-mx-1 mt-1 flex flex-wrap gap-x-1">{items}</p> : null;
 }

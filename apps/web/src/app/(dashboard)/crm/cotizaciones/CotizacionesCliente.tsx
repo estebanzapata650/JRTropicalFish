@@ -26,8 +26,9 @@ export function CotizacionesCliente({
   puedeVender: boolean;
 }) {
   const [busqueda, setBusqueda] = useState("");
-  const [estado, setEstado] = useState("vigentes");
+  const [estado, setEstado] = useState("todas");
   const [nueva, setNueva] = useState(false);
+  const router = useRouter();
   const visibles = useMemo(() => {
     const t = busqueda.trim().toLowerCase();
     return cotizaciones.filter(
@@ -89,7 +90,13 @@ export function CotizacionesCliente({
         </EncabezadoTabla>
         <tbody>
           {visibles.map((c) => (
-            <tr key={c.id} className="border-b border-borde align-top last:border-0">
+            <tr
+              key={c.id}
+              onClick={(e) => {
+                if (!(e.target as HTMLElement).closest("a")) router.push(`/crm/cotizaciones/${c.id}`);
+              }}
+              className="cursor-pointer border-b border-borde align-top last:border-0 hover:bg-acento-suave"
+            >
               <td className="px-3 py-2">
                 <Link href={`/crm/cotizaciones/${c.id}`} className="font-medium whitespace-nowrap text-acento hover:underline">
                   {c.codigo}
@@ -97,7 +104,7 @@ export function CotizacionesCliente({
                 </Link>
                 <p className="text-sm text-texto">{c.clienteNombre}</p>
                 <p className="text-xs text-texto-suave">
-                  {c.oportunidadCodigo} · {c.lineas} especies
+                  {c.oportunidadCodigo} · {c.lineas} {c.lineas === 1 ? "especie" : "especies"}
                   {c.ventaCodigo ? ` · venta ${c.ventaCodigo}` : ""}
                 </p>
               </td>

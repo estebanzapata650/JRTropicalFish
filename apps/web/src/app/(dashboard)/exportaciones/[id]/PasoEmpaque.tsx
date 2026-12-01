@@ -199,9 +199,9 @@ export function PasoEmpaque({
           return (
             <li
               key={f.clave}
-              className="grid grid-cols-2 gap-2 rounded-md border border-borde p-3 lg:grid-cols-[4.5rem_2.5fr_7rem_4.5rem_5.5rem_6rem_auto] lg:items-center"
+              className="grid grid-cols-2 gap-2 rounded-md border border-borde p-3 lg:grid-cols-[4.5rem_2.5fr_7rem_4.5rem_5.5rem_6rem_auto] lg:items-end"
             >
-              <CampoFila etiqueta="Caja">
+              <CampoFila etiqueta="Caja" cabecera={i === 0}>
                 <input
                   aria-label={`Caja de la fila ${i + 1}`}
                   type="number"
@@ -214,6 +214,7 @@ export function PasoEmpaque({
               </CampoFila>
               <CampoFila
                 etiqueta="Especie"
+                cabecera={i === 0}
                 className="col-span-2 row-start-2 lg:col-span-1 lg:row-start-auto"
               >
                 <SelectorProducto
@@ -223,7 +224,7 @@ export function PasoEmpaque({
                   etiqueta={`Especie de la fila ${i + 1}`}
                 />
               </CampoFila>
-              <CampoFila etiqueta="Bolsa">
+              <CampoFila etiqueta="Bolsa" cabecera={i === 0}>
                 <SelectorBuscable
                   etiqueta={`Bolsa de la fila ${i + 1}`}
                   opciones={bolsasActivas.map((b) => ({
@@ -235,7 +236,7 @@ export function PasoEmpaque({
                   vacio="Bolsa…"
                 />
               </CampoFila>
-              <CampoFila etiqueta="Bolsas">
+              <CampoFila etiqueta="Bolsas" cabecera={i === 0}>
                 <input
                   aria-label={`Bolsas de la fila ${i + 1}`}
                   type="number"
@@ -249,7 +250,7 @@ export function PasoEmpaque({
                   className={inputClass}
                 />
               </CampoFila>
-              <CampoFila etiqueta="Peces por bolsa">
+              <CampoFila etiqueta="Peces por bolsa" cabecera={i === 0}>
                 <input
                   aria-label={`Peces por bolsa de la fila ${i + 1}`}
                   type="number"
@@ -263,7 +264,7 @@ export function PasoEmpaque({
                   className={inputClass}
                 />
               </CampoFila>
-              <CampoFila etiqueta="Precio USD">
+              <CampoFila etiqueta="Precio USD" cabecera={i === 0}>
                 <input
                   aria-label={`Precio USD de la fila ${i + 1}`}
                   type="number"
@@ -400,7 +401,7 @@ export function PasoEmpaque({
       <BotonesDocumento
         embarqueId={d.embarque.id}
         tipo="empaque"
-        correoCliente={d.clienteEmail}
+        correoCliente={d.clienteEmail} whatsappCliente={d.clienteWhatsapp}
         puedeEnviar={puedeEnviar}
         onEnviado={setAviso}
       />

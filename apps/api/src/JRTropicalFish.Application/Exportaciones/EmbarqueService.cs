@@ -503,10 +503,26 @@ public class EmbarqueService(
             return NoExiste();
         }
 
-        var para = Limpiar(r.Para)?.ToLowerInvariant() ?? (await clientes.ObtenerAsync(e.ClienteId, ct))?.Email?.ToLowerInvariant();
-        if (para is null || !EmailValido(para))
+        var porWhatsapp = string.Equals(r.Canal, "whatsapp", StringComparison.OrdinalIgnoreCase);
+        string? para;
+        if (porWhatsapp)
         {
-            return Error.Validacion("Indica un correo válido (el cliente no tiene correo registrado).");
+            // Solo dígitos, sin el prefijo internacional 00 (como lo pide wa.me).
+            var digitos = new string((Limpiar(r.Para) ?? (await clientes.ObtenerAsync(e.ClienteId, ct))?.TelefonoWhatsapp ?? "").Where(char.IsDigit).ToArray()).TrimStart('0');
+            if (digitos.Length < 7)
+            {
+                return Error.Validacion("Indica el número de WhatsApp con el indicativo del país (el cliente no tiene uno registrado).");
+            }
+
+            para = "+" + digitos;
+        }
+        else
+        {
+            para = Limpiar(r.Para)?.ToLowerInvariant() ?? (await clientes.ObtenerAsync(e.ClienteId, ct))?.Email?.ToLowerInvariant();
+            if (para is null || !EmailValido(para))
+            {
+                return Error.Validacion("Indica un correo válido (el cliente no tiene correo registrado).");
+            }
         }
 
         var documento = await DocumentoAsync(id, tipo, alcance, ct);
@@ -527,16 +543,20 @@ public class EmbarqueService(
             {empresa.FirmanteNombre ?? empresa.RazonSocial}
             {empresa.RazonSocial}
             """;
-        var resultado = await correo.EnviarAsync(
-            new MensajeCorreo(para, e.ClienteNombre, asunto, cuerpo, Adjuntos: [new AdjuntoCorreo(documento.Valor.NombreArchivo, "application/pdf", documento.Valor.Contenido)]),
-            ct);
+        // Por WhatsApp no sale nada desde aquí: el comercial adjunta el PDF en el chat. Queda como enviado, sin confirmación de
+        // entrega.
+        var resultado = porWhatsapp
+            ? new ResultadoCorreo(true, null, null)
+            : await correo.EnviarAsync(
+                new MensajeCorreo(para, e.ClienteNombre, asunto, cuerpo, Adjuntos: [new AdjuntoCorreo(documento.Valor.NombreArchivo, "application/pdf", documento.Valor.Contenido)]),
+                ct);
         var envio = new EnvioDocumento
         {
             EmbarqueId = id,
             TipoDocumento = tipo,
             Para = para,
             Asunto = asunto,
-            Proveedor = correo.Proveedor,
+            Proveedor = porWhatsapp ? "WhatsApp" : correo.Proveedor,
             Exitoso = resultado.Exitoso,
             LlegoAlDestinatario = resultado.LlegoAlDestinatario,
             MensajeId = resultado.MensajeId,
@@ -572,12 +592,14 @@ public class EmbarqueService(
         var lineas = await embarques.LineasAsync(e.Id, ct);
         var empaque = await embarques.EmpaqueAsync(e.Id, ct);
         var tipos = await TiposCajaAsync(ct);
+        var cliente = await clientes.ObtenerAsync(e.ClienteId, ct);
         return new EmbarqueDetalle(
             e, tarifas, cargos, estimadas, reales, lineas, empaque,
             await embarques.DocumentosAsync(e.Id, ct),
             await embarques.EnviosAsync(e.Id, ct),
             ReglasEmbarque.Calcular(e, tarifas, cargos, estimadas, reales, lineas, empaque, tipos),
-            (await clientes.ObtenerAsync(e.ClienteId, ct))?.Email);
+            cliente?.Email,
+            cliente?.TelefonoWhatsapp);
     }
 
     private async Task<byte[]> GenerarAsync(EmbarqueFila e, string tipo, CancellationToken ct)

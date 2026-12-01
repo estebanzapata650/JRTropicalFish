@@ -81,7 +81,17 @@ aprueba, se arma la venta.
    - se crea el **pedido confirmado** con las especies, cantidades y precios aprobados;
    - en exportación se crea el **embarque confirmado** con las mismas líneas, listo para generar la proforma.
 
-   Solo hay **una cotización aprobada por oportunidad** (índice único).
+   Solo hay **una cotización aprobada por oportunidad** (índice único). También se aprueba desde el **Pipeline**: «Ganar»
+   pregunta qué cotización aprobó el cliente (la última enviada por defecto) y hace lo mismo; «Sin cotización» solo crea
+   la venta, como antes.
+   **Navegación entre documentos**:
+   - En **Ventas**, cada venta muestra con su nombre la cotización, el pedido y el embarque que tiene. Lo que falta aparece
+     como «+ Crear pedido» o «+ Crear embarque».
+   - El **pedido** enlaza a su venta, su cotización y su embarque, y el **embarque** a su venta, su cotización y su pedido.
+   - En las listas de cotizaciones, pedidos y embarques se abre el registro con clic en cualquier parte de la fila.
+
+   La página de la cotización muestra la **ruta comercial** (Disponibilidad → Armar → Enviar → Aprobada → Pedido →
+   Embarque y trámites) con lo hecho, el paso que sigue y los enlaces al pedido y al embarque.
 4. **Precios en el pedido**: el selector «Llenar precios desde» ofrece la cotización aprobada de la venta o una lista de
    precios de la moneda del pedido, con dos opciones: «Solo los vacíos» o «Reemplazar todos». Escribirlos a mano sigue
    siendo posible.

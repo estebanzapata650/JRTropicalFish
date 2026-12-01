@@ -18,7 +18,9 @@ import {
   TIPOS_VENTA,
   esTerminal,
   etapasSiguientes,
+  ESTADOS_COTIZACION,
   type Comercial,
+  type Cotizacion,
   type Oportunidad,
 } from "@/lib/crm";
 import {
@@ -31,9 +33,11 @@ import { diasDesde, dinero, fecha } from "@/lib/formato";
 import {
   cambiarEtapaAction,
   eliminarOportunidadAction,
+  aprobarCotizacionAction,
   ganarOportunidadAction,
   guardarOportunidadAction,
 } from "../actions";
+import { useDetalle } from "../../compras/useDetalle";
 import { Tablero } from "@/components/Tablero";
 import {
   FormularioGanar,
@@ -289,11 +293,27 @@ export function PipelineCliente({
         onCerrar={cerrar}
       >
         {dialogo?.tipo === "ganar" ? (
-          <FormularioGanar
+          <GanarConCotizacion
             oportunidad={dialogo.o}
             hoy={hoy}
             guardando={procesando}
             error={error}
+            onAprobarCotizacion={(cotizacionId, datos) =>
+              iniciar(async () => {
+                const r = await aprobarCotizacionAction(cotizacionId, datos);
+                if (r.error) {
+                  setError(r.error);
+                  return;
+                }
+                cerrar();
+                const a = r.datos!;
+                setAviso(
+                  `¡Ganada! Venta ${a.ventaCodigo}${a.pedidoCodigo ? `, pedido ${a.pedidoCodigo}` : ""}${a.embarqueCodigo ? ` y embarque ${a.embarqueCodigo}` : ""} creados con la cotización.${a.avisos.length ? ` ${a.avisos.join(" ")}` : ""}`,
+                );
+                if (a.embarqueId) router.push(`/exportaciones/${a.embarqueId}`);
+                else router.refresh();
+              })
+            }
             onGanar={(datos) =>
               iniciar(async () => {
                 const r = await ganarOportunidadAction(dialogo.o.id, datos);
@@ -517,6 +537,80 @@ function TarjetaOportunidad({
           ) : null}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * «Ganar» desde el tablero: si la oportunidad tiene cotizaciones vigentes se elige cuál aprobó el cliente (crea venta, pedido
+ * y embarque con sus líneas); «Sin cotización» gana como antes y el pedido se arma a mano.
+ */
+function GanarConCotizacion({
+  oportunidad,
+  hoy,
+  guardando,
+  error,
+  onAprobarCotizacion,
+  onGanar,
+  onCancelar,
+}: {
+  oportunidad: Oportunidad;
+  hoy: string;
+  guardando: boolean;
+  error: string | null;
+  onAprobarCotizacion: (cotizacionId: string, datos: Record<string, unknown>) => void;
+  onGanar: (datos: Record<string, unknown>) => void;
+  onCancelar: () => void;
+}) {
+  const { datos, cargando } = useDetalle<Cotizacion[]>(`/api/crm/cotizaciones?oportunidadId=${oportunidad.id}`);
+  const vigentes = (datos ?? [])
+    .filter((c) => (c.estado === "enviada" || c.estado === "borrador") && c.lineas > 0)
+    .sort((a, b) => (a.estado === b.estado ? b.version - a.version : a.estado === "enviada" ? -1 : 1));
+  const [elegida, setElegida] = useState<string | null>(null);
+  const id = elegida ?? vigentes[0]?.id ?? "";
+  const cotizacion = vigentes.find((c) => c.id === id) ?? null;
+
+  if (cargando) return <p className="text-sm text-texto-suave">Buscando las cotizaciones de {oportunidad.codigo}…</p>;
+  return (
+    <div className="flex flex-col gap-4">
+      {vigentes.length ? (
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium text-texto">Cotización que aprobó el cliente</span>
+          <select value={id} onChange={(e) => setElegida(e.target.value)} className={selectClass}>
+            {vigentes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.codigo}
+                {c.version > 1 ? ` v${c.version}` : ""} · {ESTADOS_COTIZACION[c.estado]} · {c.lineas} {c.lineas === 1 ? "especie" : "especies"} · {dinero(c.total, c.moneda)}
+              </option>
+            ))}
+            <option value="">Sin cotización (el pedido se arma a mano)</option>
+          </select>
+          <span className="text-xs text-texto-suave">
+            {cotizacion
+              ? `Se crean la venta, el pedido confirmado con ${cotizacion.lineas === 1 ? "su especie" : `sus ${cotizacion.lineas} especies`}${oportunidad.tipoVenta === "exportacion" ? " y el embarque" : ""}.`
+              : "Solo se crea la venta; el pedido y el embarque se arman después."}{" "}
+            <Link href={`/crm/cotizaciones?oportunidad=${oportunidad.id}`} className="text-acento hover:underline">
+              Ver cotizaciones
+            </Link>
+          </span>
+        </label>
+      ) : (
+        <p className="rounded-md bg-superficie-alterna px-3 py-2 text-sm text-texto-suave">
+          {oportunidad.codigo} no tiene cotizaciones enviadas: se crea solo la venta y el pedido se arma a mano.{" "}
+          <Link href={`/crm/cotizaciones?oportunidad=${oportunidad.id}`} className="text-acento hover:underline">
+            Hacer una cotización
+          </Link>
+        </p>
+      )}
+      <FormularioGanar
+        key={id}
+        oportunidad={cotizacion ? { ...oportunidad, montoEstimado: cotizacion.total } : oportunidad}
+        hoy={hoy}
+        guardando={guardando}
+        error={error}
+        onGanar={(d) => (cotizacion ? onAprobarCotizacion(cotizacion.id, d) : onGanar(d))}
+        onCancelar={onCancelar}
+      />
     </div>
   );
 }

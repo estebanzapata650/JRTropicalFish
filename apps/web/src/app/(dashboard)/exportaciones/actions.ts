@@ -56,11 +56,11 @@ export async function facturarEmbarqueAction(id: string) {
   return ejecutar<{ numero: number }>(`${base}/embarques/${id}/facturar`, "POST", null, "No se pudo emitir la factura.");
 }
 
-export async function enviarDocumentoAction(id: string, tipo: string, para: string, mensaje: string) {
+export async function enviarDocumentoAction(id: string, tipo: string, para: string, mensaje: string, canal: "correo" | "whatsapp" = "correo") {
   return ejecutar<{ para: string; llegoAlDestinatario: boolean; proveedor: string }>(
     `${base}/embarques/${id}/documentos/${tipo}/enviar`,
     "POST",
-    { para: para || null, mensaje: mensaje || null },
+    { para: para || null, mensaje: mensaje || null, canal },
     "No se pudo enviar el documento.",
   );
 }

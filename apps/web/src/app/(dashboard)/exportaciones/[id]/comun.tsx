@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Download, Eye, Send } from "lucide-react";
+import { Download, Eye, MessageCircle, Send } from "lucide-react";
 import { Dialogo } from "@/components/Dialogo";
 import { Campo } from "@/components/campos";
+import { enlaceWhatsapp, numeroWhatsapp } from "@/lib/crm";
 import { nombreDocumento, usd, type EmbarqueDetalle, type LineaCargo } from "@/lib/exportaciones";
 import { botonPrimarioClass, botonSecundarioClass, inputClass, textareaClass } from "@/lib/estilos";
 import { enviarDocumentoAction } from "../actions";
@@ -43,22 +44,39 @@ export const aLocal = (iso: string | null) => {
 };
 export const aIso = (local: string) => (local ? new Date(local).toISOString() : null);
 
-/** Ver (nueva pestaña), descargar y enviar por correo un documento del embarque. */
+/** Nombre en inglés de cada documento, para el mensaje de WhatsApp (los embarques son al exterior). */
+const NOMBRE_INGLES: Record<string, string> = {
+  preinvoice: "preinvoice",
+  flete: "freight quote",
+  empaque: "packing list",
+  factura: "invoice",
+  nota_credito: "credit note",
+  balance: "balance",
+};
+
+/**
+ * Ver (nueva pestaña), descargar y enviar un documento del embarque: por correo con el PDF adjunto, o por WhatsApp (se
+ * descarga el PDF y se abre el chat del cliente con el mensaje escrito; el PDF se arrastra al chat). Los dos dejan registro.
+ */
 export function BotonesDocumento({
   embarqueId,
   tipo,
   correoCliente,
+  whatsappCliente = null,
   puedeEnviar,
   onEnviado,
 }: {
   embarqueId: string;
   tipo: string;
   correoCliente: string | null;
+  whatsappCliente?: string | null;
   puedeEnviar: boolean;
   onEnviado?: (texto: string) => void;
 }) {
   const [abierto, setAbierto] = useState(false);
+  const [canal, setCanal] = useState<"correo" | "whatsapp">("correo");
   const [para, setPara] = useState(correoCliente ?? "");
+  const [telefono, setTelefono] = useState(whatsappCliente ?? "");
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [enviando, iniciar] = useTransition();
@@ -82,8 +100,22 @@ export function BotonesDocumento({
         <form
           onSubmit={(ev) => {
             ev.preventDefault();
+            if (canal === "whatsapp") {
+              const enlace = enlaceWhatsapp(telefono);
+              if (!enlace) {
+                setError("Escribe el número de WhatsApp con el indicativo del país (por ejemplo 66 81 234 5678).");
+                return;
+              }
+              // Dentro del clic (si no, el navegador bloquea la ventana): descargar el PDF y abrir el chat con el texto.
+              const texto = `Hello, please find attached our ${NOMBRE_INGLES[tipo] ?? nombre}.${mensaje.trim() ? `\n\n${mensaje.trim()}` : ""}`;
+              const a = document.createElement("a");
+              a.href = `${ruta}?descargar=1`;
+              a.download = "";
+              a.click();
+              window.open(`${enlace}?text=${encodeURIComponent(texto)}`, "_blank", "noopener");
+            }
             iniciar(async () => {
-              const r = await enviarDocumentoAction(embarqueId, tipo, para, mensaje);
+              const r = await enviarDocumentoAction(embarqueId, tipo, canal === "whatsapp" ? `+${numeroWhatsapp(telefono)}` : para, mensaje, canal);
               if (r.error || !r.datos) {
                 setError(r.error ?? "No se pudo enviar.");
                 return;
@@ -91,18 +123,74 @@ export function BotonesDocumento({
               setError(null);
               setAbierto(false);
               onEnviado?.(
-                r.datos.llegoAlDestinatario
-                  ? `${nombre} enviada a ${r.datos.para}.`
-                  : `${nombre} registrada para ${r.datos.para} (proveedor ${r.datos.proveedor}: no sale a internet en este ambiente).`,
+                canal === "whatsapp"
+                  ? `${nombre}: se descargó el PDF y se abrió WhatsApp con ${r.datos.para}. Arrastra el PDF al chat y envía. Quedó registrado.`
+                  : r.datos.llegoAlDestinatario
+                    ? `${nombre} enviada a ${r.datos.para}.`
+                    : `${nombre} registrada para ${r.datos.para} (proveedor ${r.datos.proveedor}: no sale a internet en este ambiente).`,
               );
             });
           }}
           className="flex flex-col gap-4"
         >
-          <p className="text-sm text-texto-suave">Se adjunta el PDF y queda registro del envío.</p>
-          <Campo label="Para" htmlFor={`para-${tipo}`} hint={correoCliente ? "Correo del cliente por defecto." : "El cliente no tiene correo registrado."}>
-            <input id={`para-${tipo}`} type="email" value={para} onChange={(ev) => setPara(ev.target.value)} required className={inputClass} />
-          </Campo>
+          <fieldset className="flex flex-col gap-1.5">
+            <legend className="mb-1.5 text-sm font-medium text-texto">Enviar por</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  ["correo", "Correo", Send],
+                  ["whatsapp", "WhatsApp", MessageCircle],
+                ] as const
+              ).map(([v, t, Icono]) => (
+                <label
+                  key={v}
+                  className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-acento ${canal === v ? "border-acento bg-acento-suave text-texto" : "border-borde text-texto-suave hover:text-texto"}`}
+                >
+                  <input
+                    type="radio"
+                    name={`canal-${tipo}`}
+                    value={v}
+                    checked={canal === v}
+                    onChange={() => {
+                      setCanal(v);
+                      setError(null);
+                    }}
+                    className="sr-only"
+                  />
+                  <Icono className="size-4" aria-hidden /> {t}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {canal === "correo" ? (
+            <>
+              <p className="text-sm text-texto-suave">Se adjunta el PDF y queda registro del envío.</p>
+              <Campo label="Para" htmlFor={`para-${tipo}`} hint={correoCliente ? "Correo del cliente por defecto." : "El cliente no tiene correo registrado."}>
+                <input id={`para-${tipo}`} type="email" value={para} onChange={(ev) => setPara(ev.target.value)} required className={inputClass} />
+              </Campo>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-texto-suave">
+                Se descarga el PDF y se abre WhatsApp con el chat del cliente y el mensaje escrito. WhatsApp no deja adjuntar archivos
+                desde un enlace: <strong className="font-medium text-texto">arrastra el PDF al chat</strong> (o usa el clip) y envía. Queda
+                registro del envío.
+              </p>
+              <Campo
+                label="Número de WhatsApp"
+                htmlFor={`tel-${tipo}`}
+                hint={
+                  numeroWhatsapp(telefono)
+                    ? `Se abre el chat con +${numeroWhatsapp(telefono)}. Si no es correcto, escríbelo con el indicativo del país.`
+                    : whatsappCliente
+                      ? "Escríbelo con el indicativo del país."
+                      : "El cliente no tiene WhatsApp en su ficha: escríbelo con el indicativo del país."
+                }
+              >
+                <input id={`tel-${tipo}`} type="tel" inputMode="tel" autoComplete="off" value={telefono} onChange={(ev) => setTelefono(ev.target.value)} required className={inputClass} />
+              </Campo>
+            </>
+          )}
           <Campo label="Mensaje adicional (opcional)" htmlFor={`msg-${tipo}`}>
             <textarea id={`msg-${tipo}`} value={mensaje} onChange={(ev) => setMensaje(ev.target.value)} maxLength={2000} className={textareaClass} />
           </Campo>
@@ -112,7 +200,8 @@ export function BotonesDocumento({
               Cancelar
             </button>
             <button type="submit" disabled={enviando} className={`${botonPrimarioClass} gap-2`}>
-              <Send className="size-4" aria-hidden /> {enviando ? "Enviando…" : "Enviar"}
+              {canal === "whatsapp" ? <MessageCircle className="size-4" aria-hidden /> : <Send className="size-4" aria-hidden />}{" "}
+              {enviando ? "Enviando…" : canal === "whatsapp" ? "Descargar y abrir WhatsApp" : "Enviar"}
             </button>
           </div>
         </form>
@@ -152,10 +241,14 @@ export function Aviso({ texto, error }: { texto: string | null; error?: boolean 
 }
 
 /** Campo de una fila editable: en móvil lleva su etiqueta visible; en escritorio la da el contexto de la grilla. */
-export function CampoFila({ etiqueta, className = "", children }: { etiqueta: string; className?: string; children: React.ReactNode }) {
+/**
+ * Campo de una fila editable. En móvil la etiqueta va encima de cada campo; en escritorio solo en la primera fila
+ * (`cabecera`), que hace de encabezado de columna.
+ */
+export function CampoFila({ etiqueta, cabecera = false, className = "", children }: { etiqueta: string; cabecera?: boolean; className?: string; children: React.ReactNode }) {
   return (
     <div className={`flex min-w-0 flex-col gap-1 ${className}`}>
-      <span aria-hidden className="text-xs text-texto-suave lg:hidden">
+      <span aria-hidden className={`text-xs text-texto-suave ${cabecera ? "lg:font-medium lg:text-texto" : "lg:hidden"}`}>
         {etiqueta}
       </span>
       {children}

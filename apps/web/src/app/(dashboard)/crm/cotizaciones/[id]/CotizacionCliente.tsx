@@ -22,6 +22,7 @@ import {
   nuevaVersionCotizacionAction,
   rechazarCotizacionAction,
 } from "../../actions";
+import { RutaComercial, type RutaDatos } from "../RutaComercial";
 
 type Version = { id: string; codigo: string; version: number; estado: string };
 type Dialogo = "enviar" | "aprobar" | "rechazar" | "eliminar" | "historial" | null;
@@ -32,6 +33,7 @@ type Dialogo = "enviar" | "aprobar" | "rechazar" | "eliminar" | "historial" | nu
  */
 export function CotizacionCliente({
   detalle,
+  ruta,
   versiones,
   productos,
   listas,
@@ -39,6 +41,7 @@ export function CotizacionCliente({
   hoy,
 }: {
   detalle: CotizacionDetalle;
+  ruta: RutaDatos;
   versiones: Version[];
   productos: ProductoOpcion[];
   listas: { id: string; nombre: string }[];
@@ -129,6 +132,8 @@ export function CotizacionCliente({
           ) : null}
         </div>
       </div>
+
+      <RutaComercial datos={ruta} />
 
       {versiones.length > 1 ? (
         <nav aria-label="Versiones" className="flex flex-wrap items-center gap-2 text-sm">

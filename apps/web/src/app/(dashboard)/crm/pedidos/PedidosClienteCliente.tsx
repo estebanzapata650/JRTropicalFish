@@ -213,7 +213,13 @@ export function PedidosClienteCliente({
         </EncabezadoTabla>
         <tbody>
           {visibles.map((p) => (
-            <tr key={p.id} className="border-b border-borde last:border-0">
+            <tr
+              key={p.id}
+              onClick={(ev) => {
+                if (!(ev.target as HTMLElement).closest("a,button")) setVista({ tipo: "detalle", id: p.id });
+              }}
+              className="cursor-pointer border-b border-borde last:border-0 hover:bg-acento-suave"
+            >
               <td className="px-4 py-3">
                 <button
                   type="button"
@@ -449,20 +455,9 @@ function DetallePedido({
           <p className="text-sm text-texto-suave">
             {fecha(p.fecha)} · {p.comercialNombre}
             {p.ciudad ? ` · ${p.ciudad}` : ""}
-            {p.ventaCodigo ? (
-              <>
-                {" · venta "}
-                <Link
-                  href="/crm/ventas"
-                  className="text-acento hover:underline"
-                >
-                  {p.ventaCodigo}
-                </Link>
-              </>
-            ) : (
-              " · pedido suelto"
-            )}
+            {p.ventaCodigo ? null : " · pedido suelto"}
           </p>
+          {p.ventaId && p.ventaCodigo ? <EnlacesPedido ventaId={p.ventaId} ventaCodigo={p.ventaCodigo} /> : null}
         </div>
         <Etiqueta
           texto={ESTADOS_PEDIDO_CLIENTE[p.estado]}
@@ -1119,5 +1114,30 @@ function LlenarPrecios({
       </div>
       {aviso ? <p className="text-xs text-texto-suave sm:basis-full">{aviso}</p> : null}
     </div>
+  );
+}
+
+/** Venta, cotización aprobada y embarque del pedido, para ir y volver sin pasar por las listas. */
+function EnlacesPedido({ ventaId, ventaCodigo }: { ventaId: string; ventaCodigo: string }) {
+  const cotizacion = useDetalle<CotizacionDetalle>(`/api/crm/cotizaciones/por-venta/${ventaId}`);
+  // 403 sin permiso de exportaciones o 204 en ventas nacionales: el enlace simplemente no aparece.
+  const embarque = useDetalle<{ id: string } | null>(`/api/exportaciones/embarques/por-venta/${ventaId}`);
+  const enlace = "text-acento hover:underline";
+  return (
+    <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+      <Link href={`/crm/ventas?q=${encodeURIComponent(ventaCodigo)}`} className={enlace}>
+        Venta {ventaCodigo}
+      </Link>
+      {cotizacion.datos?.cotizacion ? (
+        <Link href={`/crm/cotizaciones/${cotizacion.datos.cotizacion.id}`} className={enlace}>
+          Cotización {cotizacion.datos.cotizacion.codigo}
+        </Link>
+      ) : null}
+      {embarque.datos?.id ? (
+        <Link href={`/exportaciones/${embarque.datos.id}`} className={enlace}>
+          Embarque y documentos
+        </Link>
+      ) : null}
+    </p>
   );
 }

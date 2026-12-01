@@ -202,7 +202,8 @@ public sealed record EmbarqueDetalle(
     IReadOnlyList<DocumentoEmbarqueFila> Documentos,
     IReadOnlyList<EnvioDocumentoFila> Envios,
     CalculosEmbarque Calculos,
-    string? ClienteEmail);
+    string? ClienteEmail,
+    string? ClienteWhatsapp);
 
 // --- Requests ---
 
@@ -242,7 +243,11 @@ public sealed record GuardarDoaRequest(IReadOnlyList<DoaFilaRequest>? Filas);
 
 public sealed record CambiarEstadoEmbarqueRequest(string? EstadoActual, string? Estado);
 
-public sealed record EnviarDocumentoRequest(string? Para, string? Mensaje);
+/// <summary>
+/// Envío de un documento al cliente. <c>Canal</c> «correo» (por defecto) lo manda con el PDF adjunto; «whatsapp» solo deja
+/// el registro: el PDF se descarga y se adjunta a mano en el chat (WhatsApp no recibe adjuntos por enlace).
+/// </summary>
+public sealed record EnviarDocumentoRequest(string? Para, string? Mensaje, string? Canal = null);
 
 // --- Cálculos (ReglasEmbarque) ---
 

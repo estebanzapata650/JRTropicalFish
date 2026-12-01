@@ -40,6 +40,8 @@ import {
   guardarClienteExportacionAction,
 } from "../actions";
 import { Aviso, numero } from "./comun";
+import { useDetalle } from "../../compras/useDetalle";
+import type { CotizacionDetalle } from "@/lib/crm";
 import { PasoAunap } from "./PasoAunap";
 import { PasoEmpaque } from "./PasoEmpaque";
 import { PasoBalance, PasoDoa, PasoFactura } from "./PasoFactura";
@@ -165,9 +167,10 @@ export function FichaEmbarque({
           <p className="text-texto">{e.clienteNombre}</p>
           <p className="text-sm text-texto-suave">
             Venta{" "}
-            <Link href="/crm/ventas" className="text-acento hover:underline">
+            <Link href={`/crm/ventas?q=${encodeURIComponent(e.ventaCodigo)}`} className="text-acento hover:underline">
               {e.ventaCodigo}
             </Link>
+            <CotizacionDeVenta ventaId={e.ventaId} />
             {e.pedidoCodigo ? (
               <>
                 {" · pedido "}
@@ -363,6 +366,8 @@ export function FichaEmbarque({
                   {nombreDocumento(x.tipoDocumento)} → {x.para}
                   {!x.exitoso ? (
                     <span className="ml-1 text-peligro">falló: {x.error}</span>
+                  ) : x.proveedor === "WhatsApp" ? (
+                    <span className="ml-1 text-texto-suave">(por WhatsApp)</span>
                   ) : !x.llegoAlDestinatario ? (
                     <span className="ml-1 text-texto-suave">
                       ({x.proveedor}, sin salida real)
@@ -544,5 +549,19 @@ function DatosCliente({
         </button>
       </div>
     </form>
+  );
+}
+
+/** « · cotización COT-…» si la venta nació de una cotización aprobada. */
+function CotizacionDeVenta({ ventaId }: { ventaId: string }) {
+  const { datos } = useDetalle<CotizacionDetalle>(`/api/crm/cotizaciones/por-venta/${ventaId}`);
+  if (!datos?.cotizacion) return null;
+  return (
+    <>
+      {" · cotización "}
+      <Link href={`/crm/cotizaciones/${datos.cotizacion.id}`} className="text-acento hover:underline">
+        {datos.cotizacion.codigo}
+      </Link>
+    </>
   );
 }
