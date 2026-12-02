@@ -76,8 +76,8 @@ export async function guardarPedidoClienteAction(id: string | null, datos: Cuerp
     : ejecutar<{ id: string; codigo: string }>("/api/v1/pedidos", "POST", datos, "No se pudo crear el pedido.");
 }
 
-export async function cambiarEstadoPedidoClienteAction(id: string, estadoActual: string, estado: string) {
-  return ejecutar(`/api/v1/pedidos/${id}/estado`, "PUT", { estadoActual, estado }, "No se pudo cambiar el estado.");
+export async function cambiarEstadoPedidoClienteAction(id: string, estadoActual: string, estado: string, motivo?: string) {
+  return ejecutar(`/api/v1/pedidos/${id}/estado`, "PUT", { estadoActual, estado, motivo: motivo || null }, "No se pudo cambiar el estado.");
 }
 
 export async function despacharPedidoAction(id: string, salidas: Cuerpo[]) {

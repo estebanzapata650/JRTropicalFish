@@ -55,6 +55,22 @@ en `lib/crm.ts`). El diálogo muestra el número con el que se abrirá el chat.
 
 - Estados: `borrador → preinvoice_enviada → confirmado → empacado → facturado → cerrado`; `cancelado` antes
   de facturar. Enviar la preinvoice al cliente la deja «enviada». «Facturado» solo lo pone la emisión.
+- **Lo aprobado no se modifica** (2026-12-01). Los documentos de la operación son la preinvoice/cotización y la
+  factura; la proforma es un trámite y no bloquea nada.
+  - **Cotización aprobada**: solo lectura. Se puede ver, descargar y **reenviar** por correo, sin cambiar de estado; el
+    reenvío queda en el historial.
+  - **Preinvoice del embarque aprobada** (desde «confirmado»): las especies, cantidades, precios, la lista y el descuento
+    no cambian (`ReglasEmbarque.PreinvoiceAprobada`; la API responde 409). El despacho, los cargos y las cajas sí se
+    editan.
+  - **Adiciones y faltantes**: lo que sale de verdad se registra en el **Empaque** y va a la **factura**. Empaque y
+    Factura muestran «Frente a la preinvoice aprobada», especie por especie.
+  - **Pedido de cliente**: a mano solo se edita en borrador. Si tiene embarque, sus especies salen del embarque, que lo
+    sincroniza aunque esté confirmado.
+  - **Reabrir con motivo**: volver a un paso anterior exige un motivo de 5 a 500 caracteres, que queda en el historial
+    (`EsReapertura`, `ReglasPedido.ValidarMotivo`). Aplica a «Reabrir preinvoice» (confirmado → preinvoice enviada),
+    «Reabrir empaque», «Volver a borrador» y, en el pedido, «Reabrir para corregir» (confirmado → borrador).
+  - **Dónde vas**: el embarque muestra una franja con cuatro etapas (Preinvoice → Aprobada: trámites y empaque →
+    Factura → DOA y balance) y qué hay que hacer en la etapa actual.
 - **Emitir factura** exige estar empacado, AWB y su valor, y cajas reales. Asigna el siguiente número (consecutivo
   `FACT`, arrancó en 12187 para seguir el Excel), guarda el PDF en el almacén y **no cambia más**: después solo
   se editan el anticipo, las notas y el DOA.

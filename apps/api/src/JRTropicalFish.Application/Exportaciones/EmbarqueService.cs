@@ -177,8 +177,14 @@ public class EmbarqueService(
         var actualizado = Entidad_(e);
         if (editable)
         {
-            actualizado.ListaPreciosId = r.ListaPreciosId;
-            actualizado.DescuentoPeces = r.DescuentoPeces;
+            // La lista y el descuento son precios de la preinvoice: aprobada, no cambian (se ignoran sin error, porque el
+            // formulario manda el cuerpo completo para guardar el despacho).
+            if (!ReglasEmbarque.PreinvoiceAprobada(e.Estado))
+            {
+                actualizado.ListaPreciosId = r.ListaPreciosId;
+                actualizado.DescuentoPeces = r.DescuentoPeces;
+            }
+
             actualizado.Aerolinea = Limpiar(r.Aerolinea);
             actualizado.Ruta = Limpiar(r.Ruta);
             actualizado.Awb = Limpiar(r.Awb);
@@ -224,6 +230,12 @@ public class EmbarqueService(
         if (!EstadosEmbarque.Editables.Contains(e.Estado))
         {
             return Error.Conflicto("El embarque ya está facturado: las especies no cambian.");
+        }
+
+        if (ReglasEmbarque.PreinvoiceAprobada(e.Estado))
+        {
+            return Error.Conflicto(
+                "La preinvoice ya está aprobada: las especies, cantidades y precios no cambian. Las adiciones o faltantes del despacho se registran en Empaque y salen en la factura; para corregir la preinvoice, «Reabrir preinvoice» con el motivo.");
         }
 
         var lineas = r.Lineas ?? [];
@@ -398,6 +410,11 @@ public class EmbarqueService(
             return Error.Validacion($"El embarque no puede pasar de «{actual}» a «{r.Estado}».");
         }
 
+        if (ReglasEmbarque.EsReapertura(actual, r.Estado) && ReglasPedido.ValidarMotivo(r.Motivo) is { } sinMotivo)
+        {
+            return sinMotivo;
+        }
+
         if (r.Estado == EstadosEmbarque.Empacado && (await embarques.EmpaqueAsync(id, ct)).Count == 0)
         {
             return Error.Validacion("Registra el empaque (cajas y bolsas) antes de marcarlo como empacado.");
@@ -408,7 +425,13 @@ public class EmbarqueService(
             return FallasInventario.AError(falla);
         }
 
-        await auditoria.CambiosAsync(Entidad, id, [new CambioAuditado("Estado", actual, r.Estado)], ct);
+        var cambios = new List<CambioAuditado> { new("Estado", actual, r.Estado) };
+        if (ReglasEmbarque.EsReapertura(actual, r.Estado))
+        {
+            cambios.Add(new CambioAuditado("Motivo de reapertura", null, r.Motivo!.Trim()));
+        }
+
+        await auditoria.CambiosAsync(Entidad, id, cambios, ct);
         return id;
     }
 
@@ -710,7 +733,7 @@ public class EmbarqueService(
             return null;
         }
 
-        var resultado = await servicioPedidos.ActualizarAsync(pedido.Id, solicitud with { Observaciones = pedido.Observaciones ?? $"Embarque {e.Codigo}" }, alcance, ct);
+        var resultado = await servicioPedidos.ActualizarAsync(pedido.Id, solicitud with { Observaciones = pedido.Observaciones ?? $"Embarque {e.Codigo}" }, alcance, desdeEmbarque: true, ct);
         return resultado.Exitoso ? null : $"El pedido {pedido.Codigo} no se actualizó: {resultado.Error!.Mensaje}";
     }
 

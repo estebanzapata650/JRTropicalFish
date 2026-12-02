@@ -109,8 +109,27 @@ public static class ReglasPedido
             : null;
     }
 
-    /// <summary>Un pedido de cliente se edita en borrador o confirmado.</summary>
-    public static bool ClienteEditable(string estado) => estado is EstadosPedidoCliente.Borrador or EstadosPedidoCliente.Confirmado;
+    /// <summary>
+    /// Quien edita a mano solo cambia un pedido en borrador: confirmado es lo aprobado y se corrige reabriéndolo con motivo.
+    /// El embarque (que maneja sus propias aprobaciones) sincroniza también un pedido confirmado.
+    /// </summary>
+    public static bool ClienteEditable(string estado, bool desdeEmbarque = false) =>
+        estado == EstadosPedidoCliente.Borrador || (desdeEmbarque && estado == EstadosPedidoCliente.Confirmado);
+
+    /// <summary>Volver de confirmado a borrador es reabrir lo aprobado: exige el motivo (5 a 500 caracteres).</summary>
+    public static Error? ValidarMotivoReapertura(string actual, string? nuevo, string? motivo) =>
+        actual == EstadosPedidoCliente.Confirmado && nuevo == EstadosPedidoCliente.Borrador
+            ? ValidarMotivo(motivo)
+            : null;
+
+    /// <summary>Motivo de una reapertura: obligatorio, de 5 a 500 caracteres.</summary>
+    public static Error? ValidarMotivo(string? motivo) =>
+        (motivo?.Trim().Length ?? 0) switch
+        {
+            < 5 => Error.Validacion("Escribe el motivo para reabrir (qué hay que corregir y por qué)."),
+            > 500 => Error.Validacion("El motivo admite hasta 500 caracteres."),
+            _ => null,
+        };
 
     /// <summary>Un pedido a proveedor se edita hasta su primera recepción.</summary>
     public static bool ProveedorEditable(string estado, int recibidas) =>

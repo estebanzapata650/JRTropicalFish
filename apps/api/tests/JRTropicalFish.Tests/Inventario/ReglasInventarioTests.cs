@@ -150,3 +150,24 @@ public class IndicadoresInventarioTests
         Assert.Equal(88.9m, compra.Cumplimiento);
     }
 }
+
+public class ReaperturaPedidoTests
+{
+    [Theory]
+    [InlineData(EstadosPedidoCliente.Borrador, false, true)]
+    [InlineData(EstadosPedidoCliente.Confirmado, false, false)]
+    [InlineData(EstadosPedidoCliente.Confirmado, true, true)]
+    [InlineData(EstadosPedidoCliente.EnPreparacion, true, false)]
+    public void Confirmado_solo_lo_cambia_el_embarque(string estado, bool desdeEmbarque, bool editable) =>
+        Assert.Equal(editable, ReglasPedido.ClienteEditable(estado, desdeEmbarque));
+
+    [Fact]
+    public void Reabrir_un_confirmado_exige_motivo()
+    {
+        Assert.NotNull(ReglasPedido.ValidarMotivoReapertura(EstadosPedidoCliente.Confirmado, EstadosPedidoCliente.Borrador, null));
+        Assert.NotNull(ReglasPedido.ValidarMotivoReapertura(EstadosPedidoCliente.Confirmado, EstadosPedidoCliente.Borrador, " ok "));
+        Assert.NotNull(ReglasPedido.ValidarMotivoReapertura(EstadosPedidoCliente.Confirmado, EstadosPedidoCliente.Borrador, new string('x', 501)));
+        Assert.Null(ReglasPedido.ValidarMotivoReapertura(EstadosPedidoCliente.Confirmado, EstadosPedidoCliente.Borrador, "El cliente quitó una especie"));
+        Assert.Null(ReglasPedido.ValidarMotivoReapertura(EstadosPedidoCliente.Borrador, EstadosPedidoCliente.Confirmado, null));
+    }
+}

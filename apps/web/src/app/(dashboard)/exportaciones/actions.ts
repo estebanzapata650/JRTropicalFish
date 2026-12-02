@@ -48,8 +48,8 @@ export async function guardarDoaAction(id: string, filas: Cuerpo[]) {
   return ejecutar(`${base}/embarques/${id}/doa`, "PUT", { filas }, "No se pudo guardar el DOA.");
 }
 
-export async function cambiarEstadoEmbarqueAction(id: string, estadoActual: string, estado: string) {
-  return ejecutar(`${base}/embarques/${id}/estado`, "PUT", { estadoActual, estado }, "No se pudo cambiar el estado.");
+export async function cambiarEstadoEmbarqueAction(id: string, estadoActual: string, estado: string, motivo?: string) {
+  return ejecutar(`${base}/embarques/${id}/estado`, "PUT", { estadoActual, estado, motivo: motivo || null }, "No se pudo cambiar el estado.");
 }
 
 export async function facturarEmbarqueAction(id: string) {

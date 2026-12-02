@@ -9,7 +9,7 @@ import { cifra, usd, type EmbarqueDetalle, type TipoCaja } from "@/lib/exportaci
 import { botonPrimarioClass, botonSecundarioClass, inputClass } from "@/lib/estilos";
 import { fecha } from "@/lib/formato";
 import { facturarEmbarqueAction, guardarDoaAction, guardarEmbarqueAction } from "../actions";
-import { Aviso, BotonesDocumento, ResumenTotales, cuerpoBase, filasCargo, numero } from "./comun";
+import { Aviso, BotonesDocumento, DiferenciasPreinvoice, ResumenTotales, cuerpoBase, filasCargo, numero } from "./comun";
 
 /** Paso 5: cajas reales, valor real del AWB y emisión de la factura (número y PDF que no cambian). */
 export function PasoFactura({ d, cajas, editable, puedeGestionar }: { d: EmbarqueDetalle; cajas: TipoCaja[]; editable: boolean; puedeGestionar: boolean }) {
@@ -28,6 +28,7 @@ export function PasoFactura({ d, cajas, editable, puedeGestionar }: { d: Embarqu
   return (
     <div className="flex flex-col gap-6">
       <Aviso texto={aviso} />
+      <DiferenciasPreinvoice d={d} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section aria-labelledby="titulo-reales" className="flex flex-col gap-4">
           <h2 id="titulo-reales" className="text-base font-semibold text-texto">

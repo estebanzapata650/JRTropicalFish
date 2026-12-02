@@ -20,6 +20,15 @@ export const tonoEmbarque = (e: string): TonoEtiqueta =>
 
 export const EDITABLES = ["borrador", "preinvoice_enviada", "confirmado", "empacado"];
 
+/** Desde que el cliente confirma, la preinvoice (especies, cantidades, precios, lista, descuento) no cambia. */
+export const preinvoiceAprobada = (estado: string) => ["confirmado", "empacado", "facturado", "cerrado"].includes(estado);
+
+/** Volver a un paso anterior es reabrir: pide el motivo (espejo de ReglasEmbarque.EsReapertura). */
+export const esReapertura = (actual: string, nuevo: string) =>
+  (actual === "confirmado" && nuevo === "preinvoice_enviada") ||
+  (actual === "empacado" && nuevo === "confirmado") ||
+  (actual === "preinvoice_enviada" && nuevo === "borrador");
+
 /** Siguiente paso manual (los otros los pone el sistema: facturado al emitir). */
 export const ACCIONES_EMBARQUE: Record<string, { estado: string; texto: string }[]> = {
   borrador: [{ estado: "preinvoice_enviada", texto: "Marcar preinvoice enviada" }],
@@ -29,7 +38,7 @@ export const ACCIONES_EMBARQUE: Record<string, { estado: string; texto: string }
   ],
   confirmado: [
     { estado: "empacado", texto: "Empaque terminado" },
-    { estado: "preinvoice_enviada", texto: "Volver a preinvoice" },
+    { estado: "preinvoice_enviada", texto: "Reabrir preinvoice" },
   ],
   empacado: [{ estado: "confirmado", texto: "Reabrir empaque" }],
   facturado: [{ estado: "cerrado", texto: "Cerrar embarque" }],

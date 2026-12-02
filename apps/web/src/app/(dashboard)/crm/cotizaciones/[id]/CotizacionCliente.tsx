@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { ArrowLeft, CheckCircle2, Copy, Download, Eye, History, Send } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Copy, Download, Eye, History, Lock, Send } from "lucide-react";
 import { Dialogo } from "@/components/Dialogo";
 import { DialogoConfirmacion } from "@/components/DialogoConfirmacion";
 import { HistorialRemoto } from "@/components/HistorialCambios";
@@ -110,11 +110,13 @@ export function CotizacionCliente({
           <button type="button" onClick={() => setDialogo("historial")} className={`${botonSecundarioClass} gap-2`}>
             <History className="size-4" aria-hidden /> Historial
           </button>
+          {puedeVender && ["borrador", "enviada", "aprobada"].includes(c.estado) ? (
+            <button type="button" onClick={() => setDialogo("enviar")} className={`${botonSecundarioClass} gap-2`}>
+              <Send className="size-4" aria-hidden /> {c.estado === "borrador" ? "Enviar" : "Reenviar"}
+            </button>
+          ) : null}
           {puedeVender && (c.estado === "borrador" || c.estado === "enviada") ? (
             <>
-              <button type="button" onClick={() => setDialogo("enviar")} className={`${botonSecundarioClass} gap-2`}>
-                <Send className="size-4" aria-hidden /> {c.estado === "enviada" ? "Reenviar" : "Enviar"}
-              </button>
               <button type="button" onClick={() => setDialogo("aprobar")} className={`${botonPrimarioClass} gap-2`}>
                 <CheckCircle2 className="size-4" aria-hidden /> Aprobada por el cliente
               </button>
@@ -164,12 +166,25 @@ export function CotizacionCliente({
       {editable ? (
         <Editor detalle={detalle} productos={productos} listas={listas} onEliminar={() => setDialogo("eliminar")} />
       ) : (
-        <Lectura detalle={detalle} />
+        <>
+          {c.estado === "aprobada" ? (
+            <p className="flex items-start gap-2 rounded-md border border-borde bg-superficie-alterna px-3 py-2 text-sm text-texto">
+              <Lock className="mt-0.5 size-4 shrink-0 text-texto-suave" aria-hidden />
+              <span>
+                <strong className="font-medium">Aprobada por el cliente:</strong> ya no se modifica. Se puede ver, descargar y
+                reenviar. Lo que cambie en el despacho real (adiciones o faltantes) se registra en el empaque del embarque y
+                sale en la factura.
+              </span>
+            </p>
+          ) : null}
+          <Lectura detalle={detalle} />
+        </>
       )}
 
       <Dialogo titulo={`Enviar ${c.codigo}`} abierto={dialogo === "enviar"} onCerrar={() => setDialogo(null)}>
         {dialogo === "enviar" ? (
           <FormEnviar
+            aprobada={c.estado === "aprobada"}
             email={c.clienteEmail ?? ""}
             error={error}
             procesando={procesando}
@@ -394,12 +409,14 @@ function Lectura({ detalle }: { detalle: CotizacionDetalle }) {
 }
 
 function FormEnviar({
+  aprobada,
   email,
   error,
   procesando,
   onEnviar,
   onCancelar,
 }: {
+  aprobada: boolean;
   email: string;
   error: string | null;
   procesando: boolean;
@@ -417,10 +434,14 @@ function FormEnviar({
         onEnviar({ enviarCorreo: porCorreo, para: porCorreo ? para : null, mensaje: mensaje || null });
       }}
     >
-      <label className="flex min-h-11 items-center gap-2 text-sm text-texto">
-        <input type="checkbox" className={casillaClass} checked={porCorreo} onChange={(e) => setPorCorreo(e.target.checked)} />
-        Enviar por correo con el PDF (si no, solo se marca como enviada: por WhatsApp, por ejemplo)
-      </label>
+      {aprobada ? (
+        <p className="text-sm text-texto">La cotización está aprobada y no cambia: se reenvía el mismo PDF por correo. Para WhatsApp, descarga el PDF.</p>
+      ) : (
+        <label className="flex min-h-11 items-center gap-2 text-sm text-texto">
+          <input type="checkbox" className={casillaClass} checked={porCorreo} onChange={(e) => setPorCorreo(e.target.checked)} />
+          Enviar por correo con el PDF (si no, solo se marca como enviada: por WhatsApp, por ejemplo)
+        </label>
+      )}
       {porCorreo ? (
         <>
           <Campo label="Correo" htmlFor="env-cot-para">
@@ -431,7 +452,9 @@ function FormEnviar({
           </Campo>
         </>
       ) : null}
-      <p className="text-xs text-texto-suave">La oportunidad avanza a «Pre-invoice». Una versión enviada anterior queda reemplazada.</p>
+      {aprobada ? null : (
+        <p className="text-xs text-texto-suave">La oportunidad avanza a «Pre-invoice». Una versión enviada anterior queda reemplazada.</p>
+      )}
       {error ? <p className="rounded-md bg-peligro/15 px-3 py-2 text-sm text-peligro">{error}</p> : null}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" onClick={onCancelar} className={botonSecundarioClass}>

@@ -190,7 +190,8 @@ public sealed record GuardarPedidoProveedorRequest(
     string? Observaciones,
     IReadOnlyList<LineaPedidoProveedor>? Lineas);
 
-public sealed record CambiarEstadoRequest(string? EstadoActual, string? Estado);
+/// <summary>Cambio de estado. <c>Motivo</c> es obligatorio al reabrir lo aprobado (volver a borrador).</summary>
+public sealed record CambiarEstadoRequest(string? EstadoActual, string? Estado, string? Motivo = null);
 
 public sealed record RecepcionFila(
     Guid Id,

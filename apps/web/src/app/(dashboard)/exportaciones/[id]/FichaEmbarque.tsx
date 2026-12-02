@@ -15,6 +15,7 @@ import {
 } from "@/components/campos";
 import {
   ACCIONES_EMBARQUE,
+  esReapertura,
   EDITABLES,
   ESTADOS_EMBARQUE,
   FORMATOS_FACTURA,
@@ -39,7 +40,8 @@ import {
   cambiarEstadoEmbarqueAction,
   guardarClienteExportacionAction,
 } from "../actions";
-import { Aviso, numero } from "./comun";
+import { Aviso, EtapaEmbarque, numero } from "./comun";
+import { DialogoMotivo } from "@/components/DialogoMotivo";
 import { useDetalle } from "../../compras/useDetalle";
 import type { CotizacionDetalle } from "@/lib/crm";
 import { PasoAunap } from "./PasoAunap";
@@ -125,6 +127,7 @@ export function FichaEmbarque({
   const [aviso, setAviso] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [procesando, iniciar] = useTransition();
+  const [reabrir, setReabrir] = useState<{ estado: string; texto: string } | null>(null);
   const editable = EDITABLES.includes(e.estado);
   const acciones = (ACCIONES_EMBARQUE[e.estado] ?? []).filter(
     (a) =>
@@ -134,14 +137,15 @@ export function FichaEmbarque({
           (e.estado === "empacado" && a.estado === "confirmado"))),
   );
 
-  const cambiarEstado = (nuevo: string) =>
+  const cambiarEstado = (nuevo: string, motivo?: string) =>
     iniciar(async () => {
-      const r = await cambiarEstadoEmbarqueAction(e.id, e.estado, nuevo);
+      const r = await cambiarEstadoEmbarqueAction(e.id, e.estado, nuevo, motivo);
       if (r.error) {
         setError(r.error);
         return;
       }
       setError(null);
+      setReabrir(null);
       setAviso(`Estado: ${ESTADOS_EMBARQUE[nuevo]}.`);
       router.refresh();
     });
@@ -209,7 +213,7 @@ export function FichaEmbarque({
               key={a.estado}
               type="button"
               disabled={procesando}
-              onClick={() => cambiarEstado(a.estado)}
+              onClick={() => (esReapertura(e.estado, a.estado) ? setReabrir(a) : cambiarEstado(a.estado))}
               className={botonSecundarioClass}
             >
               {a.texto}
@@ -276,6 +280,26 @@ export function FichaEmbarque({
           }
         />
       </section>
+
+      <EtapaEmbarque estado={e.estado} />
+
+      <DialogoMotivo
+        abierto={reabrir !== null}
+        titulo={reabrir ? `${reabrir.texto} · ${e.codigo}` : ""}
+        explicacion={
+          reabrir?.estado === "preinvoice_enviada"
+            ? "La preinvoice aprobada se abre para corregir especies, cantidades o precios. Después hay que volver a confirmarla con el cliente y revisar los trámites (proforma, VUCE). Queda en el historial."
+            : "Se vuelve al paso anterior para corregirlo. Queda en el historial."
+        }
+        textoConfirmar={reabrir?.texto ?? ""}
+        procesando={procesando}
+        error={error}
+        onConfirmar={(motivo) => reabrir && cambiarEstado(reabrir.estado, motivo)}
+        onCerrar={() => {
+          setReabrir(null);
+          setError(null);
+        }}
+      />
 
       <nav
         aria-label="Pasos del embarque"

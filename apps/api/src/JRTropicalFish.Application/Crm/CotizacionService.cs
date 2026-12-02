@@ -191,7 +191,14 @@ public class CotizacionService(
             return NoExiste();
         }
 
-        if (!ReglasCotizacion.TransicionValida(c.Estado, EstadosCotizacion.Enviada))
+        // La aprobada no cambia, pero se puede volver a mandar al cliente (solo por correo: ya no hay nada que marcar).
+        var reenvioAprobada = c.Estado == EstadosCotizacion.Aprobada;
+        if (reenvioAprobada && !r.EnviarCorreo)
+        {
+            return Error.Validacion("La cotización ya está aprobada: solo se puede reenviar por correo (o descargar el PDF).");
+        }
+
+        if (!reenvioAprobada && !ReglasCotizacion.TransicionValida(c.Estado, EstadosCotizacion.Enviada))
         {
             return Error.Conflicto("Esta cotización ya no se puede enviar.");
         }
@@ -229,6 +236,12 @@ public class CotizacionService(
             mensaje = resultado.LlegoAlDestinatario
                 ? $"Enviada a {para}."
                 : $"El correo quedó registrado ({correo.Proveedor}), pero no salió hacia {para}: revisa la configuración de correo.";
+        }
+
+        if (reenvioAprobada)
+        {
+            await auditoria.CambiosAsync(Entidad, id, [new CambioAuditado("Reenvío", null, Limpiar(r.Para) ?? c.ClienteEmail)], ct);
+            return mensaje;
         }
 
         if (c.Estado != EstadosCotizacion.Enviada

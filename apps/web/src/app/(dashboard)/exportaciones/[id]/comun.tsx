@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Download, Eye, MessageCircle, Send } from "lucide-react";
+import { Check, Download, Eye, Lock, MessageCircle, Send } from "lucide-react";
 import { Dialogo } from "@/components/Dialogo";
 import { Campo } from "@/components/campos";
 import { enlaceWhatsapp, numeroWhatsapp } from "@/lib/crm";
@@ -240,7 +240,6 @@ export function Aviso({ texto, error }: { texto: string | null; error?: boolean 
   );
 }
 
-/** Campo de una fila editable: en móvil lleva su etiqueta visible; en escritorio la da el contexto de la grilla. */
 /**
  * Campo de una fila editable. En móvil la etiqueta va encima de cada campo; en escritorio solo en la primera fila
  * (`cabecera`), que hace de encabezado de columna.
@@ -253,5 +252,111 @@ export function CampoFila({ etiqueta, cabecera = false, className = "", children
       </span>
       {children}
     </div>
+  );
+}
+
+/** Etapas del embarque de cara al proceso: qué ya pasó, dónde va y qué sigue. */
+const ETAPAS: { clave: string; titulo: string; estados: string[] }[] = [
+  { clave: "preinvoice", titulo: "Preinvoice", estados: ["borrador", "preinvoice_enviada"] },
+  { clave: "aprobada", titulo: "Aprobada: trámites y empaque", estados: ["confirmado"] },
+  { clave: "factura", titulo: "Factura", estados: ["empacado"] },
+  { clave: "cierre", titulo: "DOA y balance", estados: ["facturado"] },
+];
+
+const QUE_SIGUE: Record<string, string> = {
+  borrador: "Arma la preinvoice (especies y precios) y envíala al cliente.",
+  preinvoice_enviada: "Esperando que el cliente apruebe la preinvoice. Cuando la apruebe: «Cliente confirmó».",
+  confirmado:
+    "La preinvoice está aprobada y bloqueada. Ahora: trámites (proforma, VUCE, DEX) y empaque real en bodega. Si salen especies o peces de más o de menos, se registran en Empaque y van a la factura.",
+  empacado: "Empaque terminado. Ahora: emitir la factura (sale del empaque real, con sus adiciones).",
+  facturado: "Factura emitida. Ahora: DOA, nota crédito y balance.",
+  cerrado: "Embarque cerrado.",
+  cancelado: "Embarque cancelado.",
+};
+
+/** Franja «dónde voy»: las cuatro etapas del embarque con la actual resaltada y lo que hay que hacer. */
+export function EtapaEmbarque({ estado }: { estado: string }) {
+  const actual = estado === "cerrado" ? ETAPAS.length : ETAPAS.findIndex((e) => e.estados.includes(estado));
+  return (
+    <section aria-label="Dónde va el embarque" className="flex flex-col gap-2 rounded-md border border-borde bg-superficie-alterna p-3">
+      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {ETAPAS.map((e, i) => {
+          const hecho = actual > i;
+          const ahora = actual === i;
+          return (
+            <li
+              key={e.clave}
+              aria-current={ahora ? "step" : undefined}
+              className={`flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm ${ahora ? "border-acento bg-acento-suave font-medium text-texto" : "border-borde bg-superficie " + (hecho ? "text-texto" : "text-texto-suave")}`}
+            >
+              <span
+                aria-hidden
+                className={`flex size-5 shrink-0 items-center justify-center rounded-full text-xs ${hecho ? "bg-exito-fondo text-exito-texto" : ahora ? "bg-acento text-acento-texto" : "border border-borde"}`}
+              >
+                {hecho ? <Check className="size-3" /> : i + 1}
+              </span>
+              <span className="min-w-0">
+                {e.titulo}
+                {e.clave === "preinvoice" && hecho ? <Lock className="ml-1 inline size-3 text-texto-suave" aria-label="bloqueada" /> : null}
+                <span className="sr-only">{hecho ? " (hecho)" : ahora ? " (paso actual)" : " (pendiente)"}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="text-sm text-texto">
+        <span className="font-medium">Dónde vas:</span> {QUE_SIGUE[estado] ?? ""}
+      </p>
+    </section>
+  );
+}
+
+/**
+ * Lo despachado de verdad frente a la preinvoice aprobada, por especie: adiciones (más peces o especies que no estaban) y
+ * faltantes. Sale del empaque; no cambia la preinvoice.
+ */
+export function DiferenciasPreinvoice({ d }: { d: EmbarqueDetalle }) {
+  if (d.empaque.length === 0) return null;
+  const filas = new Map<string, { codigo: string; nombre: string; pedido: number; empacado: number }>();
+  for (const l of d.lineas) {
+    const f = filas.get(l.productoId) ?? { codigo: l.productoCodigo, nombre: l.nombreCientifico, pedido: 0, empacado: 0 };
+    f.pedido += l.cantidad;
+    filas.set(l.productoId, f);
+  }
+  for (const x of d.empaque) {
+    const f = filas.get(x.productoId) ?? { codigo: x.productoCodigo, nombre: x.nombreCientifico, pedido: 0, empacado: 0 };
+    f.empacado += x.cantidad;
+    filas.set(x.productoId, f);
+  }
+  const distintas = [...filas.values()].filter((f) => f.pedido !== f.empacado);
+  return (
+    <section aria-labelledby="titulo-diferencias" className="flex flex-col gap-2">
+      <h2 id="titulo-diferencias" className="text-base font-semibold text-texto">
+        Frente a la preinvoice aprobada
+      </h2>
+      {distintas.length === 0 ? (
+        <p className="text-sm text-texto-suave">El empaque coincide con la preinvoice: sin adiciones ni faltantes.</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-borde rounded-md border border-borde text-sm">
+          {distintas.map((f) => {
+            const dif = f.empacado - f.pedido;
+            return (
+              <li key={f.codigo} className="flex items-baseline justify-between gap-3 px-3 py-2">
+                <span className="min-w-0 text-texto">
+                  <span className="mr-1 font-mono text-xs text-texto-suave">{f.codigo}</span>
+                  <span className="italic">{f.nombre}</span>
+                  <span className="block text-xs text-texto-suave">
+                    Preinvoice {f.pedido.toLocaleString("es-CO")} · empacado {f.empacado.toLocaleString("es-CO")}
+                  </span>
+                </span>
+                <span className={`shrink-0 font-medium tabular-nums ${dif > 0 ? "text-exito-texto" : "text-advertencia-texto"}`}>
+                  {dif > 0 ? `Adición +${dif.toLocaleString("es-CO")}` : `Faltan ${(-dif).toLocaleString("es-CO")}`}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }

@@ -241,7 +241,8 @@ public sealed record DoaFilaRequest(Guid Id, int Doa, int DoaAdicional, int DoaF
 
 public sealed record GuardarDoaRequest(IReadOnlyList<DoaFilaRequest>? Filas);
 
-public sealed record CambiarEstadoEmbarqueRequest(string? EstadoActual, string? Estado);
+/// <summary>Cambio de estado manual. <c>Motivo</c> es obligatorio al reabrir (volver a un paso anterior).</summary>
+public sealed record CambiarEstadoEmbarqueRequest(string? EstadoActual, string? Estado, string? Motivo = null);
 
 /// <summary>
 /// Envío de un documento al cliente. <c>Canal</c> «correo» (por defecto) lo manda con el PDF adjunto; «whatsapp» solo deja

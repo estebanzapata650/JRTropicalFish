@@ -4,11 +4,12 @@ import { SelectorBuscable } from "@/components/SelectorBuscable";
 import { SelectorMaestro } from "@/components/SelectorMaestro";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Lock, Plus, Trash2 } from "lucide-react";
 import { Campo, CampoAncho, RejillaCampos } from "@/components/campos";
 import {
   FORMATOS_FACTURA,
   cifra,
+  preinvoiceAprobada,
   usd,
   type EmbarqueDetalle,
   type TipoCaja,
@@ -65,10 +66,22 @@ export function PasoPreinvoice({
   const p = d.calculos.preinvoice;
   const [aviso, setAviso] = useState<string | null>(null);
   const puede = editable && puedeGestionar;
+  const aprobada = preinvoiceAprobada(d.embarque.estado);
 
   return (
     <div className="flex flex-col gap-6">
       <Aviso texto={aviso} />
+      {aprobada ? (
+        <p className="flex items-start gap-2 rounded-md border border-borde bg-superficie-alterna px-3 py-2 text-sm text-texto">
+          <Lock className="mt-0.5 size-4 shrink-0 text-texto-suave" aria-hidden />
+          <span>
+            <strong className="font-medium">Preinvoice aprobada:</strong> las especies, cantidades, precios, la lista y el
+            descuento ya no cambian. Se puede ver, descargar y reenviar. Las adiciones o faltantes del despacho se registran
+            en <strong className="font-medium">Empaque</strong> y salen en la factura. Para corregir la preinvoice:
+            «Reabrir preinvoice» (arriba), con el motivo.
+          </span>
+        </p>
+      ) : null}
       {puede ? (
         <DatosGenerales
           d={d}
@@ -82,7 +95,7 @@ export function PasoPreinvoice({
       <Especies
         d={d}
         productos={productos}
-        puede={puede}
+        puede={puede && !aprobada}
         onGuardado={setAviso}
       />
 
@@ -174,6 +187,7 @@ function DatosGenerales({
 }) {
   const router = useRouter();
   const e = d.embarque;
+  const bloqueada = preinvoiceAprobada(e.estado);
   const [listaId, setListaId] = useState(e.listaPreciosId ?? "");
   const [descuento, setDescuento] = useState(String(e.descuentoPeces));
   const [formato, setFormato] = useState(e.formatoFactura);
@@ -259,17 +273,18 @@ function DatosGenerales({
           <Campo
             label="Lista de precios"
             htmlFor="lista"
-            hint="Para las especies sin precio escrito."
+            hint={bloqueada ? "Bloqueada: la preinvoice está aprobada." : "Para las especies sin precio escrito."}
           >
             <SelectorBuscable
               id="lista"
+              disabled={bloqueada}
               opciones={listas.map((l) => ({ id: l.id, nombre: l.nombre }))}
               valor={listaId}
               onChange={(v) => setListaId(v)}
               vacio="Sin lista"
             />
           </Campo>
-          <Campo label="Descuento sobre peces (%)" htmlFor="descuento">
+          <Campo label="Descuento sobre peces (%)" htmlFor="descuento" hint={bloqueada ? "Bloqueado: la preinvoice está aprobada." : undefined}>
             <input
               id="descuento"
               type="number"
@@ -277,6 +292,7 @@ function DatosGenerales({
               min={0}
               max={100}
               step="0.01"
+              disabled={bloqueada}
               value={descuento}
               onChange={(ev) => setDescuento(ev.target.value)}
               className={inputClass}

@@ -18,7 +18,7 @@ import {
 import { SelectorProducto } from "../../inventario/comun";
 import { guardarEmpaqueAction } from "../actions";
 import { EncabezadoTabla, TablaResponsive } from "@/components/campos";
-import { Aviso, BotonesDocumento, CampoFila, numero } from "./comun";
+import { Aviso, BotonesDocumento, CampoFila, DiferenciasPreinvoice, numero } from "./comun";
 import { CostoEmpaque } from "./CostoEmpaque";
 
 type Fila = {
@@ -398,6 +398,7 @@ export function PasoEmpaque({
         Precio vacío = el de la especie en el paso 1 (o el de la lista). Total
         del empaque: {cifra(d.calculos.factura.subtotalPeces)} USD guardados.
       </p>
+      <DiferenciasPreinvoice d={d} />
       <BotonesDocumento
         embarqueId={d.embarque.id}
         tipo="empaque"

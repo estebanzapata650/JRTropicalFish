@@ -198,6 +198,19 @@ public static class ReglasEmbarque
         : cargos.Any(c => c.Cantidad is < 0 or > 100 || c.Precio < 0) ? "Revisa las cantidades y precios de los cargos."
         : null;
 
+    /// <summary>
+    /// La preinvoice está aprobada desde que el cliente confirma: especies, cantidades, precios, lista y descuento quedan
+    /// bloqueados. Lo que cambie en el despacho real (adiciones o faltantes) va en el empaque y sale en la factura.
+    /// </summary>
+    public static bool PreinvoiceAprobada(string estado) =>
+        estado is EstadosEmbarque.Confirmado or EstadosEmbarque.Empacado or EstadosEmbarque.Facturado or EstadosEmbarque.Cerrado;
+
+    /// <summary>Volver a un paso anterior es reabrir: confirmado → preinvoice, empacado → confirmado, preinvoice → borrador.</summary>
+    public static bool EsReapertura(string actual, string nuevo) => (actual, nuevo) is
+        (EstadosEmbarque.Confirmado, EstadosEmbarque.PreinvoiceEnviada)
+        or (EstadosEmbarque.Empacado, EstadosEmbarque.Confirmado)
+        or (EstadosEmbarque.PreinvoiceEnviada, EstadosEmbarque.Borrador);
+
     /// <summary>Transiciones manuales. Facturado y cerrado los pone el sistema (emitir factura / nota crédito).</summary>
     public static bool TransicionManualValida(string actual, string nuevo) => (actual, nuevo) switch
     {

@@ -51,7 +51,7 @@ export const ACCIONES_PEDIDO_CLIENTE: Record<string, { estado: string; texto: st
   borrador: [{ estado: "confirmado", texto: "Confirmar" }, { estado: "cancelado", texto: "Cancelar" }],
   confirmado: [
     { estado: "en_preparacion", texto: "Iniciar preparación" },
-    { estado: "borrador", texto: "Volver a borrador" },
+    { estado: "borrador", texto: "Reabrir para corregir" },
     { estado: "cancelado", texto: "Cancelar" },
   ],
   en_preparacion: [{ estado: "despachado", texto: "Cerrar con faltantes" }],

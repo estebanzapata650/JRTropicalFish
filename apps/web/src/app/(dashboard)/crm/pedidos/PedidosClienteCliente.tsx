@@ -3,7 +3,8 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { History, Plus, Search, Truck } from "lucide-react";
+import { History, Lock, Plus, Search, Truck } from "lucide-react";
+import { DialogoMotivo } from "@/components/DialogoMotivo";
 import { Dialogo } from "@/components/Dialogo";
 import { HistorialRemoto } from "@/components/HistorialCambios";
 import { SelectorBuscable } from "@/components/SelectorBuscable";
@@ -282,13 +283,14 @@ export function PedidosClienteCliente({
             puedeDespachar={puedeDespachar}
             procesando={procesando}
             error={error}
-            onEstado={(d, nuevo) =>
+            onEstado={(d, nuevo, motivo) =>
               ejecutar(
                 () =>
                   cambiarEstadoPedidoClienteAction(
                     d.pedido.id,
                     d.pedido.estado,
                     nuevo,
+                    motivo,
                   ),
                 d.pedido.id,
               )
@@ -419,7 +421,7 @@ function DetallePedido({
   puedeDespachar: boolean;
   procesando: boolean;
   error: string | null;
-  onEstado: (d: PedidoClienteDetalle, nuevo: string) => void;
+  onEstado: (d: PedidoClienteDetalle, nuevo: string, motivo?: string) => void;
   onEditar: (d: PedidoClienteDetalle) => void;
   onHistorial: (d: PedidoClienteDetalle) => void;
   onDespachar: (d: PedidoClienteDetalle) => void;
@@ -429,6 +431,10 @@ function DetallePedido({
     datos: d,
     error: errorCarga,
   } = useDetalle<PedidoClienteDetalle>(ruta, version);
+  // Con embarque, las especies se corrigen allá (el embarque sincroniza el pedido): aquí no se reabre.
+  const ventaId = d?.pedido.ventaId ?? null;
+  const embarque = useDetalle<{ id: string } | null>(ventaId ? `/api/exportaciones/embarques/por-venta/${ventaId}` : null);
+  const [reabriendo, setReabriendo] = useState(false);
   if (cargando) return <p className="text-sm text-texto-suave">Cargando…</p>;
   if (errorCarga || !d)
     return (
@@ -437,9 +443,10 @@ function DetallePedido({
       </p>
     );
   const p = d.pedido;
-  const editable =
-    puedeGestionar &&
-    ["borrador", "confirmado", "en_preparacion"].includes(p.estado);
+  // Confirmado = aprobado: no se edita; se reabre con motivo (vuelve a borrador).
+  const editable = puedeGestionar && p.estado === "borrador";
+  const embarqueId = embarque.datos?.id ?? null;
+  const acciones = (ACCIONES_PEDIDO_CLIENTE[p.estado] ?? []).filter((a) => !(a.estado === "borrador" && embarqueId));
   const despachable =
     puedeDespachar &&
     ["confirmado", "en_preparacion"].includes(p.estado) &&
@@ -531,7 +538,32 @@ function DetallePedido({
         </p>
       ) : null}
 
+      {p.estado !== "borrador" && p.estado !== "cancelado" ? (
+        <p className="flex items-start gap-2 rounded-md border border-borde bg-superficie-alterna px-3 py-2 text-sm text-texto">
+          <Lock className="mt-0.5 size-4 shrink-0 text-texto-suave" aria-hidden />
+          <span>
+            {p.estado === "confirmado"
+              ? embarqueId
+                ? "Pedido aprobado: las especies salen del embarque. Lo que cambie en el despacho real se registra en el Empaque del embarque; para corregir lo aprobado, «Reabrir preinvoice» en el embarque."
+                : "Pedido aprobado: no se edita. Para corregirlo, «Reabrir para corregir» con el motivo."
+              : "El pedido ya está en preparación o cerrado: lo que sale de verdad se registra en el picking y despacho."}
+          </span>
+        </p>
+      ) : null}
       {error ? <p className="text-sm text-peligro">{error}</p> : null}
+      <DialogoMotivo
+        abierto={reabriendo}
+        titulo={`Reabrir ${p.codigo}`}
+        explicacion="El pedido aprobado vuelve a borrador para corregir especies, cantidades o precios. Después hay que confirmarlo de nuevo. Queda en el historial."
+        textoConfirmar="Reabrir para corregir"
+        procesando={procesando}
+        error={error}
+        onConfirmar={(motivo) => {
+          setReabriendo(false);
+          onEstado(d, "borrador", motivo);
+        }}
+        onCerrar={() => setReabriendo(false)}
+      />
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
         <button
           type="button"
@@ -541,12 +573,12 @@ function DetallePedido({
           <History className="size-4" aria-hidden /> Historial
         </button>
         {puedeGestionar
-          ? (ACCIONES_PEDIDO_CLIENTE[p.estado] ?? []).map((a) => (
+          ? acciones.map((a) => (
               <button
                 key={a.estado}
                 type="button"
                 disabled={procesando}
-                onClick={() => onEstado(d, a.estado)}
+                onClick={() => (p.estado === "confirmado" && a.estado === "borrador" ? setReabriendo(true) : onEstado(d, a.estado))}
                 className={botonSecundarioClass}
               >
                 {a.texto}

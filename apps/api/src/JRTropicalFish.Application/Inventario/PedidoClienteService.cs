@@ -104,16 +104,26 @@ public class PedidoClienteService(
     }
 
     /// <summary>Solo en borrador o confirmado. Una línea con despachos no se quita ni baja de lo despachado.</summary>
-    public async Task<Resultado<Guid>> ActualizarAsync(Guid id, GuardarPedidoClienteRequest r, AlcanceCrm alcance, CancellationToken ct = default)
+    public Task<Resultado<Guid>> ActualizarAsync(Guid id, GuardarPedidoClienteRequest r, AlcanceCrm alcance, CancellationToken ct = default) =>
+        ActualizarAsync(id, r, alcance, desdeEmbarque: false, ct);
+
+    /// <summary>
+    /// Edita el pedido. A mano solo en borrador; <paramref name="desdeEmbarque"/> es la sincronización del embarque, que
+    /// tiene su propio bloqueo (preinvoice aprobada) y por eso también actualiza un pedido confirmado.
+    /// </summary>
+    public async Task<Resultado<Guid>> ActualizarAsync(
+        Guid id, GuardarPedidoClienteRequest r, AlcanceCrm alcance, bool desdeEmbarque, CancellationToken ct = default)
     {
         if (await Visible(id, alcance, ct) is not { } existente)
         {
             return NoExiste();
         }
 
-        if (!ReglasPedido.ClienteEditable(existente.Estado))
+        if (!ReglasPedido.ClienteEditable(existente.Estado, desdeEmbarque))
         {
-            return Error.Conflicto("El pedido ya está en preparación o cerrado: no se puede editar.");
+            return Error.Conflicto(existente.Estado == EstadosPedidoCliente.Confirmado
+                ? "El pedido está confirmado (aprobado): para corregirlo, «Reabrir para corregir» con el motivo."
+                : "El pedido ya está en preparación o cerrado: no se puede editar.");
         }
 
         var lineas = await ValidarLineasAsync(r, existente, ct);
@@ -165,6 +175,11 @@ public class PedidoClienteService(
             return error;
         }
 
+        if (ReglasPedido.ValidarMotivoReapertura(pedido.Estado, r.Estado, r.Motivo) is { } sinMotivo)
+        {
+            return sinMotivo;
+        }
+
         if (r.Estado == EstadosPedidoCliente.Confirmado && pedido.Unidades == 0)
         {
             return Error.Validacion("Agrega especies al pedido antes de confirmarlo.");
@@ -175,7 +190,13 @@ public class PedidoClienteService(
             return FallasInventario.AError(falla);
         }
 
-        await auditoria.CambiosAsync(Entidad, id, [new CambioAuditado("Estado", pedido.Estado, r.Estado)], ct);
+        var cambios = new List<CambioAuditado> { new("Estado", pedido.Estado, r.Estado) };
+        if (!string.IsNullOrWhiteSpace(r.Motivo))
+        {
+            cambios.Add(new CambioAuditado("Motivo de reapertura", null, r.Motivo.Trim()));
+        }
+
+        await auditoria.CambiosAsync(Entidad, id, cambios, ct);
         return id;
     }
 

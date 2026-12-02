@@ -156,6 +156,24 @@ public class ReglasEmbarqueTests
     public void Transiciones_manuales(string actual, string nuevo, bool valida) =>
         Assert.Equal(valida, ReglasEmbarque.TransicionManualValida(actual, nuevo));
 
+    [Theory]
+    [InlineData(EstadosEmbarque.Borrador, false)]
+    [InlineData(EstadosEmbarque.PreinvoiceEnviada, false)]
+    [InlineData(EstadosEmbarque.Confirmado, true)]
+    [InlineData(EstadosEmbarque.Empacado, true)]
+    [InlineData(EstadosEmbarque.Facturado, true)]
+    public void La_preinvoice_queda_bloqueada_al_confirmar(string estado, bool bloqueada) =>
+        Assert.Equal(bloqueada, ReglasEmbarque.PreinvoiceAprobada(estado));
+
+    [Theory]
+    [InlineData(EstadosEmbarque.Confirmado, EstadosEmbarque.PreinvoiceEnviada, true)]
+    [InlineData(EstadosEmbarque.Empacado, EstadosEmbarque.Confirmado, true)]
+    [InlineData(EstadosEmbarque.PreinvoiceEnviada, EstadosEmbarque.Borrador, true)]
+    [InlineData(EstadosEmbarque.PreinvoiceEnviada, EstadosEmbarque.Confirmado, false)]
+    [InlineData(EstadosEmbarque.Confirmado, EstadosEmbarque.Empacado, false)]
+    public void Volver_atras_es_reabrir(string actual, string nuevo, bool reapertura) =>
+        Assert.Equal(reapertura, ReglasEmbarque.EsReapertura(actual, nuevo));
+
     [Fact]
     public void Validaciones_de_lineas_y_empaque()
     {
