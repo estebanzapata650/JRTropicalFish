@@ -166,6 +166,19 @@ public class VentasController(VentaService service, IUsuarioActual usuario) : Cr
     [RequierePermiso(Permisos.VentasGestionar)]
     public async Task<IActionResult> Actualizar(Guid id, GuardarVentaRequest request, CancellationToken ct) =>
         (await service.ActualizarAsync(id, request, Alcance, ct)).ARespuesta();
+
+    /// <summary>Qué se elimina con la venta (cotización, pedido, embarque, peces que vuelven a bodega) y si se puede.</summary>
+    [HttpGet("{id:guid}/eliminacion")]
+    [RequierePermiso(Permisos.VentasEliminar)]
+    public async Task<IActionResult> ResumenEliminacion(Guid id, [FromServices] EliminacionVentaService eliminacion, CancellationToken ct) =>
+        (await eliminacion.ResumenAsync(id, Alcance, ct)).ARespuesta();
+
+    /// <summary>Elimina la venta con su pedido, embarque y tracking. Pide motivo y la contraseña de quien elimina.</summary>
+    [HttpPost("{id:guid}/eliminar")]
+    [RequierePermiso(Permisos.VentasEliminar)]
+    public async Task<IActionResult> Eliminar(
+        Guid id, EliminarVentaRequest request, [FromServices] EliminacionVentaService eliminacion, CancellationToken ct) =>
+        (await eliminacion.EliminarAsync(id, request, Alcance, ct)).ARespuesta();
 }
 
 [ApiController]

@@ -116,6 +116,20 @@ la migración `FuncionesCotizaciones` y documentos en `DocumentosComerciales`.
 El servicio limpia lo que no aplica aunque llegue en la petición. Cliente, comercial y tipo no
 cambian después de crear la venta.
 
+### Eliminar una venta (2026-12-02)
+
+Para errores y pruebas. Botón de papelera en **Ventas**, solo con `ventas:eliminar` (de base, solo el Administrador; se da a
+otros perfiles en Perfiles). Antes de confirmar, el diálogo muestra qué se borra; pide **motivo** (5–500) y **la contraseña
+de quien elimina**. Se borra en una sola transacción (`sp_venta_eliminar`):
+
+- Pedido de cliente (líneas y reservas), embarque (líneas, empaque, documentos —también sus PDF del almacén—, envíos,
+  adiciones, trámites AUNAP) y tracking.
+- Lo **despachado vuelve** al lote, acuario y condición de donde salió, y se borran esos movimientos del kardex.
+- La cotización aprobada vuelve a **enviada** (o borrador si nunca se envió) y la oportunidad a **Pre-invoice**, para
+  rehacerla o darla por perdida.
+- **Con factura emitida no se elimina** (`JR005`): el número de factura es consecutivo legal; se corrige con nota crédito.
+- Los consecutivos no retroceden (queda el hueco). El historial guarda «Eliminar» con quién, cuándo, motivo y el resumen.
+
 ### Semáforos
 
 | Dónde | Regla | Color |
@@ -160,6 +174,7 @@ la venta de cada uno), el cambio está en `MetricasService.CalcularComisiones` y
 | `crm:vender` | Ser comercial: gestionar sus oportunidades y tareas, ganar oportunidades |
 | `crm:ver-todo` | Ver y gestionar lo de todos los comerciales |
 | `ventas:gestionar` | Ventas directas y edición de ventas (pago, preparación, guía) |
+| `ventas:eliminar` | Eliminar una venta con su pedido y embarque (motivo + contraseña; lo despachado vuelve a bodega) |
 | `tracking:gestionar` | Fases del vuelo, cajas, FOB, flete, DOA, nota crédito |
 | `metas:leer` / `metas:editar` | Dashboard / metas y parámetros |
 

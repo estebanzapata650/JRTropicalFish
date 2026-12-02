@@ -21,6 +21,7 @@ export const PERMISOS = {
   CRM_VENDER: "crm:vender",
   CRM_VER_TODO: "crm:ver-todo",
   VENTAS_GESTIONAR: "ventas:gestionar",
+  VENTAS_ELIMINAR: "ventas:eliminar",
   TRACKING_GESTIONAR: "tracking:gestionar",
   METAS_LEER: "metas:leer",
   METAS_EDITAR: "metas:editar",

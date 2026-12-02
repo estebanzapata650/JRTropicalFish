@@ -43,6 +43,7 @@ export default async function VentasPage({ searchParams }: { searchParams: Promi
       comerciales={comerciales}
       puedeGestionar={puedeGestionar}
       puedeAsignar={permisos.includes(PERMISOS.CRM_VER_TODO) || !esComercial}
+      puedeEliminar={permisos.includes(PERMISOS.VENTAS_ELIMINAR)}
       relacionados={relacionados}
       busquedaInicial={typeof q === "string" ? q.slice(0, 60) : ""}
       verPedidos={verPedidos}

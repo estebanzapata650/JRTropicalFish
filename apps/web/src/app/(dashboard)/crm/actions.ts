@@ -88,6 +88,13 @@ export async function guardarVentaAction(id: string | null, datos: Cuerpo) {
     : ejecutar("/api/v1/crm/ventas", "POST", datos, "No se pudo registrar la venta.");
 }
 
+/** Elimina la venta con su pedido y embarque (lo despachado vuelve a bodega). Pide motivo y contraseña. */
+export async function eliminarVentaAction(id: string, motivo: string, password: string) {
+  const r = await ejecutar(`/api/v1/crm/ventas/${id}/eliminar`, "POST", { motivo, password }, "No se pudo eliminar la venta.");
+  if (r.ok) for (const ruta of ["/inventario", "/exportaciones"]) revalidatePath(ruta, "layout");
+  return r;
+}
+
 export async function guardarTrackingAction(id: string, datos: Cuerpo) {
   return ejecutar(`/api/v1/crm/tracking/${id}`, "PUT", datos, "No se pudo guardar el despacho.");
 }

@@ -91,12 +91,14 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IClienteRepository, ClienteRepository>();
         services.AddScoped<IOportunidadRepository, OportunidadRepository>();
         services.AddScoped<IVentaRepository, VentaRepository>();
+        services.AddScoped<IEliminacionVentaRepository, EliminacionVentaRepository>();
         services.AddScoped<ITrackingRepository, TrackingRepository>();
         services.AddScoped<ITareaRepository, TareaRepository>();
         services.AddScoped<IMetricasRepository, MetricasRepository>();
         services.AddScoped<ClienteService>();
         services.AddScoped<OportunidadService>();
         services.AddScoped<VentaService>();
+        services.AddScoped<EliminacionVentaService>();
         services.AddScoped<TrackingService>();
         services.AddScoped<TareaService>();
         services.AddScoped<MetricasService>();

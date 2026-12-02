@@ -373,3 +373,25 @@ public class MetricasRepository(PostgresConnectionFactory conexiones) : Reposito
             "SELECT * FROM fn_crm_resumen_periodo(@Desde::date, @Hasta::date)", new { Desde = desde, Hasta = hasta }, ct)
         ?? new ResumenPeriodoFila(0, 0);
 }
+
+public class EliminacionVentaRepository(PostgresConnectionFactory conexiones) : RepositorioCrm(conexiones), IEliminacionVentaRepository
+{
+    public Task<ResumenEliminacionVenta?> ResumenAsync(Guid ventaId, CancellationToken ct = default) =>
+        UnoAsync<ResumenEliminacionVenta>("SELECT * FROM fn_venta_eliminacion(@Id::uuid)", new { Id = ventaId }, ct);
+
+    public Task<IReadOnlyList<string>> ArchivosAsync(Guid ventaId, CancellationToken ct = default) =>
+        ListarAsync<string>("SELECT archivo_clave FROM fn_venta_eliminacion_archivos(@Id::uuid)", new { Id = ventaId }, ct);
+
+    public async Task<string?> EliminarAsync(Guid ventaId, DateTime fecha, CancellationToken ct = default)
+    {
+        try
+        {
+            await EjecutarAsync("CALL sp_venta_eliminar(@Id::uuid, @Fecha::timestamptz)", new { Id = ventaId, Fecha = fecha }, ct);
+            return null;
+        }
+        catch (PostgresException ex) when (ex.SqlState.StartsWith("JR", StringComparison.Ordinal))
+        {
+            return ex.MessageText;
+        }
+    }
+}

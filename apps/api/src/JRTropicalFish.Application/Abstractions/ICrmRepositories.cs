@@ -127,3 +127,14 @@ public interface IMetricasRepository
 
     Task<ResumenPeriodoFila> ResumenPeriodoAsync(DateOnly desde, DateOnly hasta, CancellationToken ct = default);
 }
+
+/// <summary>Eliminar una venta con su pedido, embarque y tracking (ver <c>sp_venta_eliminar</c>).</summary>
+public interface IEliminacionVentaRepository
+{
+    Task<ResumenEliminacionVenta?> ResumenAsync(Guid ventaId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<string>> ArchivosAsync(Guid ventaId, CancellationToken ct = default);
+
+    /// <returns>El mensaje de la base si no se pudo (factura emitida o la venta ya no existe); null si se eliminó.</returns>
+    Task<string?> EliminarAsync(Guid ventaId, DateTime fecha, CancellationToken ct = default);
+}

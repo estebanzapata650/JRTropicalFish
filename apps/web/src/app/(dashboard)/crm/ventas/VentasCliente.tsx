@@ -21,6 +21,7 @@ import { botonPrimarioClass, inputClass } from "@/lib/estilos";
 import { dinero, fecha, moneda } from "@/lib/formato";
 import { guardarVentaAction } from "../actions";
 import type { ClienteOpcion } from "../pipeline/DialogosOportunidad";
+import { EliminarVenta } from "./EliminarVenta";
 import { FormularioVenta } from "./FormularioVenta";
 
 type Pestana = "todas" | "exportacion" | "nacional";
@@ -31,6 +32,7 @@ export function VentasCliente({
   comerciales,
   puedeGestionar,
   puedeAsignar,
+  puedeEliminar,
   relacionados,
   busquedaInicial,
   verPedidos,
@@ -45,6 +47,8 @@ export function VentasCliente({
   comerciales: Comercial[];
   puedeGestionar: boolean;
   puedeAsignar: boolean;
+  /** Con `ventas:eliminar`: borrar la venta con su pedido y embarque (pide motivo y contraseña). */
+  puedeEliminar: boolean;
   /** Con `inventario:leer`: enlace al pedido de bodega de cada venta. */
   verPedidos: boolean;
   /** Con `exportaciones:leer`: enlace al embarque (documentos) de cada venta de exportación. */
@@ -58,6 +62,7 @@ export function VentasCliente({
   const [editando, setEditando] = useState<Venta | null>(null);
   const [creando, setCreando] = useState(false);
   const [historialDe, setHistorialDe] = useState<Venta | null>(null);
+  const [eliminando, setEliminando] = useState<Venta | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
 
@@ -201,6 +206,7 @@ export function VentasCliente({
                 <div className="flex justify-end">
                   <BotonIcono accion="otra" icono={History} etiqueta={`Historial de ${v.codigo}`} onClick={() => setHistorialDe(v)} />
                   {puedeGestionar ? <BotonIcono accion="editar" etiqueta={`Editar ${v.codigo}`} onClick={() => setEditando(v)} /> : null}
+                  {puedeEliminar ? <BotonIcono accion="eliminar" etiqueta={`Eliminar ${v.codigo}`} onClick={() => setEliminando(v)} /> : null}
                 </div>
               </td>
             </tr>
@@ -235,6 +241,7 @@ export function VentasCliente({
       <Dialogo titulo={historialDe ? `Historial de ${historialDe.codigo}` : ""} abierto={historialDe !== null} onCerrar={() => setHistorialDe(null)}>
         {historialDe ? <HistorialRemoto ruta={`/api/crm/ventas/${historialDe.id}/historial`} etiquetas={ETIQUETAS_HISTORIAL_CRM} /> : null}
       </Dialogo>
+      <EliminarVenta venta={eliminando} onCerrar={() => setEliminando(null)} />
     </div>
   );
 }

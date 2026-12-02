@@ -51,6 +51,12 @@ public static class Permisos
     public const string CrmVerTodo = "crm:ver-todo";
 
     public const string VentasGestionar = "ventas:gestionar";
+
+    /// <summary>
+    /// Eliminar una venta con su pedido, embarque y tracking (lo despachado vuelve a bodega). Pide motivo y la contraseña de
+    /// quien elimina. Solo el Administrador lo tiene de base; se da a otros perfiles a mano.
+    /// </summary>
+    public const string VentasEliminar = "ventas:eliminar";
     public const string TrackingGestionar = "tracking:gestionar";
     public const string MetasLeer = "metas:leer";
     public const string MetasEditar = "metas:editar";
@@ -139,6 +145,7 @@ public static class Permisos
         [CrmVender] = "Ser comercial: gestionar sus oportunidades y tareas",
         [CrmVerTodo] = "Ver y gestionar lo de todos los comerciales",
         [VentasGestionar] = "Registrar y editar ventas (pago, preparación, guía)",
+        [VentasEliminar] = "Eliminar ventas con su pedido y embarque (pide la contraseña)",
         [TrackingGestionar] = "Editar el seguimiento de vuelos y el DOA",
         [MetasLeer] = "Ver el dashboard comercial, metas y comisiones",
         [MetasEditar] = "Editar metas y parámetros comerciales",
