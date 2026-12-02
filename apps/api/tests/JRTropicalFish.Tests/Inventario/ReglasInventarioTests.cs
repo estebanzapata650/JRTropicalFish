@@ -157,7 +157,9 @@ public class ReaperturaPedidoTests
     [InlineData(EstadosPedidoCliente.Borrador, false, true)]
     [InlineData(EstadosPedidoCliente.Confirmado, false, false)]
     [InlineData(EstadosPedidoCliente.Confirmado, true, true)]
-    [InlineData(EstadosPedidoCliente.EnPreparacion, true, false)]
+    [InlineData(EstadosPedidoCliente.EnPreparacion, true, true)]
+    [InlineData(EstadosPedidoCliente.EnPreparacion, false, false)]
+    [InlineData(EstadosPedidoCliente.Despachado, true, false)]
     public void Confirmado_solo_lo_cambia_el_embarque(string estado, bool desdeEmbarque, bool editable) =>
         Assert.Equal(editable, ReglasPedido.ClienteEditable(estado, desdeEmbarque));
 

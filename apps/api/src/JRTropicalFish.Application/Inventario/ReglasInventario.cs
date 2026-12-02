@@ -111,10 +111,12 @@ public static class ReglasPedido
 
     /// <summary>
     /// Quien edita a mano solo cambia un pedido en borrador: confirmado es lo aprobado y se corrige reabriéndolo con motivo.
-    /// El embarque (que maneja sus propias aprobaciones) sincroniza también un pedido confirmado.
+    /// El embarque (que maneja sus propias aprobaciones) sincroniza también un pedido confirmado o en preparación: así
+    /// llegan las adiciones mientras bodega alista. Lo ya despachado no se puede quitar (lo valida el servicio).
     /// </summary>
     public static bool ClienteEditable(string estado, bool desdeEmbarque = false) =>
-        estado == EstadosPedidoCliente.Borrador || (desdeEmbarque && estado == EstadosPedidoCliente.Confirmado);
+        estado == EstadosPedidoCliente.Borrador
+        || (desdeEmbarque && estado is EstadosPedidoCliente.Confirmado or EstadosPedidoCliente.EnPreparacion);
 
     /// <summary>Volver de confirmado a borrador es reabrir lo aprobado: exige el motivo (5 a 500 caracteres).</summary>
     public static Error? ValidarMotivoReapertura(string actual, string? nuevo, string? motivo) =>

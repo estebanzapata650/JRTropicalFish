@@ -505,6 +505,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasOne<Producto>().WithMany().HasForeignKey(e => e.ProductoId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<EmbarqueAdicion>(entity =>
+        {
+            entity.ToTable("embarque_adiciones", t => t.HasCheckConstraint("ck_embarque_adiciones_valores", "cantidad > 0 AND precio >= 0"));
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Precio).HasPrecision(12, 4);
+            entity.Property(e => e.Motivo).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.RegistradaPor).HasMaxLength(200);
+            entity.HasIndex(e => e.EmbarqueId);
+            entity.HasOne<Embarque>().WithMany().HasForeignKey(e => e.EmbarqueId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Producto>().WithMany().HasForeignKey(e => e.ProductoId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<EmbarqueEmpaque>(entity =>
         {
             entity.ToTable("embarque_empaque", t =>

@@ -109,6 +109,21 @@ public class EmbarqueRepository(PostgresConnectionFactory conexiones) : Reposito
     public Task<IReadOnlyList<EmbarqueEmpaqueFila>> EmpaqueAsync(Guid id, CancellationToken ct = default) =>
         ListarAsync<EmbarqueEmpaqueFila>("SELECT * FROM fn_embarque_empaque(@Id::uuid)", new { Id = id }, ct);
 
+    public Task<IReadOnlyList<EmbarqueAdicionFila>> AdicionesAsync(Guid id, CancellationToken ct = default) =>
+        ListarAsync<EmbarqueAdicionFila>("SELECT * FROM fn_embarque_adiciones(@Id::uuid)", new { Id = id }, ct);
+
+    public Task CrearAdicionAsync(EmbarqueAdicion a, DateTime fecha, CancellationToken ct = default) =>
+        EjecutarAsync(
+            """
+            CALL sp_embarque_adicion_crear(@Id::uuid, @EmbarqueId::uuid, @ProductoId::uuid, @Cantidad::integer, @Precio::numeric,
+                @Motivo::text, @RegistradaPor::text, @Fecha::timestamptz)
+            """,
+            new { a.Id, a.EmbarqueId, a.ProductoId, a.Cantidad, a.Precio, a.Motivo, a.RegistradaPor, Fecha = fecha },
+            ct);
+
+    public Task EliminarAdicionAsync(Guid embarqueId, Guid adicionId, CancellationToken ct = default) =>
+        EjecutarAsync("CALL sp_embarque_adicion_eliminar(@Id::uuid, @EmbarqueId::uuid)", new { Id = adicionId, EmbarqueId = embarqueId }, ct);
+
     public Task<IReadOnlyList<DocumentoEmbarqueFila>> DocumentosAsync(Guid id, CancellationToken ct = default) =>
         ListarAsync<DocumentoEmbarqueFila>("SELECT * FROM fn_embarque_documentos(@Id::uuid)", new { Id = id }, ct);
 

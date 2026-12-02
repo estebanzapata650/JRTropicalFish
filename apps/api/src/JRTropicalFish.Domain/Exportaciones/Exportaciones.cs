@@ -269,6 +269,27 @@ public class EmbarqueLinea
 }
 
 /// <summary>
+/// Adición al despacho después de aprobada la preinvoice (el cliente pidió más, salió una especie que no estaba): no toca
+/// la preinvoice; se suma al pedido de cliente para que bodega la aliste y despache, y llega a la factura por el empaque.
+/// </summary>
+public class EmbarqueAdicion : EntidadBase
+{
+    public Guid EmbarqueId { get; set; }
+
+    public Guid ProductoId { get; set; }
+
+    public int Cantidad { get; set; }
+
+    /// <summary>Precio unitario USD (el escrito o, si no, el de la preinvoice o la lista).</summary>
+    public decimal Precio { get; set; }
+
+    /// <summary>Por qué se agrega (obligatorio).</summary>
+    public string Motivo { get; set; } = "";
+
+    public string? RegistradaPor { get; set; }
+}
+
+/// <summary>
 /// Una fila del empaque real: qué va en cada caja (bolsas × peces por bolsa) y, después del vuelo,
 /// los peces muertos reportados (DOA, ADD, FINAL, como las columnas de la factura JRCH).
 /// </summary>

@@ -10,7 +10,7 @@ import type { EstadoFormulario } from "@/lib/types";
  * Server Actions de exportaciones. Reciben objetos planos; la API valida y calcula. Un embarque toca la
  * venta, el tracking y el pedido de cliente, así que se revalidan también /crm e /inventario.
  */
-async function ejecutar<T = unknown>(ruta: string, metodo: "POST" | "PUT", body: unknown, porDefecto: string): Promise<EstadoFormulario & { datos?: T }> {
+async function ejecutar<T = unknown>(ruta: string, metodo: "POST" | "PUT" | "DELETE", body: unknown, porDefecto: string): Promise<EstadoFormulario & { datos?: T }> {
   const session = await getSession();
   if (!session) redirect("/login");
   let datos: T;
@@ -160,4 +160,12 @@ export async function guardarCentroAunapAction(centroId: string, municipioAunapI
 
 export async function guardarParametrosAunapAction(datos: Cuerpo) {
   return ejecutar(`${base}/aunap/parametros`, "PUT", datos, "No se pudo guardar el encabezado.");
+}
+
+export async function agregarAdicionAction(id: string, datos: { productoId: string; cantidad: number; precio: number | null; motivo: string }) {
+  return ejecutar(`${base}/embarques/${id}/adiciones`, "POST", datos, "No se pudo registrar la adición.");
+}
+
+export async function eliminarAdicionAction(id: string, adicionId: string) {
+  return ejecutar(`${base}/embarques/${id}/adiciones/${adicionId}`, "DELETE", null, "No se pudo quitar la adición.");
 }

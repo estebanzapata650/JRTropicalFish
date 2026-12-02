@@ -62,10 +62,27 @@ en `lib/crm.ts`). El diálogo muestra el número con el que se abrirá el chat.
   - **Preinvoice del embarque aprobada** (desde «confirmado»): las especies, cantidades, precios, la lista y el descuento
     no cambian (`ReglasEmbarque.PreinvoiceAprobada`; la API responde 409). El despacho, los cargos y las cajas sí se
     editan.
-  - **Adiciones y faltantes**: lo que sale de verdad se registra en el **Empaque** y va a la **factura**. Empaque y
-    Factura muestran «Frente a la preinvoice aprobada», especie por especie.
+  - **Adiciones** (2026-12-02): lo que el cliente pide después de aprobar la preinvoice se registra en «5 Empaque →
+    Adiciones», con especie, peces, precio y motivo (obligatorio).
+    - **Precio**: vacío toma el de la preinvoice para esa especie o, si es nueva, el de la lista.
+    - **Cuándo**: solo con el embarque en confirmado o empacado (`ReglasEmbarque.AdmiteAdiciones`).
+    - **Qué cambia**: la preinvoice no cambia. El **pedido de cliente** suma preinvoice + adiciones
+      (`ReglasEmbarque.LineasConAdiciones`) para que bodega las aliste y despache desde inventario. La adición llega a
+      la **factura** por el empaque.
+    - **Quitar una adición**: también la saca del pedido; no se puede si ya se despachó.
+    - **Datos**: tabla `embarque_adiciones`, con quién registró la adición y el historial del embarque.
   - **Pedido de cliente**: a mano solo se edita en borrador. Si tiene embarque, sus especies salen del embarque, que lo
-    sincroniza aunque esté confirmado.
+    sincroniza aunque esté confirmado o en preparación (así llegan las adiciones durante el picking).
+  - **De bodega a exportaciones**: el embarque existe desde que se aprueba la cotización. El detalle trae el pedido con lo
+    despachado (`PedidoDelEmbarque`).
+    - La franja muestra «Bodega: pedido PC-… (estado): N de M peces despachados». Con el pedido despachado y el embarque
+      confirmado, avisa que hay que registrar el empaque.
+    - La lista de embarques muestra «Bodega N/M».
+    - «5 Empaque → **Desde lo despachado**» propone el empaque. Usa los peces por bolsa del estándar de empaque o del
+      catálogo, más una bolsa con el resto, y la caja de la orden de cargue (`empaqueDesdeDespacho`).
+  - **Comparación**: «Frente a la preinvoice aprobada» (Empaque y Factura) muestra, por especie, la preinvoice, la
+    adición, lo despachado y lo empacado. Marca «+N sin registrar», «Faltan N» o «El empaque no coincide con lo
+    despachado».
   - **Reabrir con motivo**: volver a un paso anterior exige un motivo de 5 a 500 caracteres, que queda en el historial
     (`EsReapertura`, `ReglasPedido.ValidarMotivo`). Aplica a «Reabrir preinvoice» (confirmado → preinvoice enviada),
     «Reabrir empaque», «Volver a borrador» y, en el pedido, «Reabrir para corregir» (confirmado → borrador).

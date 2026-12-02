@@ -3,11 +3,14 @@
 import { SelectorBuscable } from "@/components/SelectorBuscable";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Plus, Trash2, Wand2 } from "lucide-react";
+import { Copy, Plus, Trash2, Truck, Wand2 } from "lucide-react";
+import { useDetalle } from "../../compras/useDetalle";
 import {
   cifra,
   type EmbarqueDetalle,
   type TipoBolsa,
+  empaqueDesdeDespacho,
+  type EstandarEmpaque,
 } from "@/lib/exportaciones";
 import type { ProductoOpcion } from "@/lib/inventario";
 import {
@@ -103,6 +106,30 @@ export function PasoEmpaque({
     0,
   );
 
+  // Propuesta desde lo que despachó bodega, con los peces por bolsa del estándar de empaque.
+  const estandares = useDetalle<EstandarEmpaque[]>(puede && d.pedido?.despachadas ? "/api/exportaciones/empaque/estandares" : null);
+  const desdeDespacho = () => {
+    const cajaDe = (productoId: string) => {
+      const linea = d.lineas.find((l) => l.productoId === productoId);
+      const o = linea ? d.calculos.ordenCargue.find((x) => x.orden === linea.orden) : null;
+      return o && o.cajas !== "—" ? o.cajas.split(" - ")[0] : null;
+    };
+    const propuesta = empaqueDesdeDespacho(
+      (d.pedido?.porEspecie ?? []).map((x) => ({ productoId: x.productoId, cantidad: x.despachada })),
+      estandares.datos ?? [],
+      cajaDe,
+      export_,
+    );
+    setFilas(
+      propuesta.map((p) =>
+        nueva({ caja: p.caja, productoId: p.productoId, tipoBolsaId: p.tipoBolsaId, bolsas: String(p.bolsas), peces: String(p.peces) }),
+      ),
+    );
+    setAviso(
+      `Empaque propuesto desde lo despachado (${propuesta.reduce((s, p) => s + p.bolsas * p.peces, 0).toLocaleString("es-CO")} peces). Revisa cajas y bolsas y guarda.`,
+    );
+  };
+
   // Propuesta desde la orden de cargue: una fila por especie en su primera caja, toda la cantidad en una bolsa Export.
   const proponer = () =>
     setFilas(
@@ -138,15 +165,27 @@ export function PasoEmpaque({
             · bolsas {costoBolsas.toLocaleString("es-CO")} COP (interno)
           </span>
         </p>
-        {puede && d.lineas.length > 0 ? (
-          <button
-            type="button"
-            onClick={proponer}
-            className={`${botonSecundarioClass} gap-2`}
-          >
-            <Wand2 className="size-4" aria-hidden /> Desde la orden de cargue
-          </button>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {puede && d.pedido && d.pedido.despachadas > 0 ? (
+            <button
+              type="button"
+              onClick={desdeDespacho}
+              disabled={estandares.cargando}
+              className={`${botonSecundarioClass} gap-2`}
+            >
+              <Truck className="size-4" aria-hidden /> Desde lo despachado
+            </button>
+          ) : null}
+          {puede && d.lineas.length > 0 ? (
+            <button
+              type="button"
+              onClick={proponer}
+              className={`${botonSecundarioClass} gap-2`}
+            >
+              <Wand2 className="size-4" aria-hidden /> Desde la orden de cargue
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {!puede && d.empaque.length > 0 ? (

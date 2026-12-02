@@ -203,7 +203,38 @@ public sealed record EmbarqueDetalle(
     IReadOnlyList<EnvioDocumentoFila> Envios,
     CalculosEmbarque Calculos,
     string? ClienteEmail,
-    string? ClienteWhatsapp);
+    string? ClienteWhatsapp,
+    IReadOnlyList<EmbarqueAdicionFila> Adiciones,
+    PedidoDelEmbarque? Pedido);
+
+/// <summary>El pedido de cliente del embarque visto desde exportaciones: cuánto despachó bodega (total y por especie).</summary>
+public sealed record PedidoDelEmbarque(
+    Guid Id, string Codigo, string Estado, int Unidades, int Despachadas, IReadOnlyList<DespachadoEspecie> PorEspecie);
+
+public sealed record DespachadoEspecie(Guid ProductoId, int Pedida, int Despachada);
+
+/// <summary>Adición después de aprobada la preinvoice (no cambia la preinvoice; va al pedido y, por el empaque, a la factura).</summary>
+public sealed record EmbarqueAdicionFila(
+    Guid Id,
+    Guid ProductoId,
+    string ProductoCodigo,
+    string NombreCientifico,
+    string? NombreComun,
+    string? Talla,
+    int Cantidad,
+    decimal Precio,
+    string Motivo,
+    string? RegistradaPor,
+    DateTime CreadoEn)
+{
+    public decimal Total => Math.Round(Cantidad * Precio, 2);
+}
+
+/// <param name="Precio">Vacío = el de la preinvoice para esa especie o, si no estaba, el de la lista del embarque.</param>
+public sealed record AgregarAdicionRequest(Guid ProductoId, int Cantidad, decimal? Precio, string? Motivo);
+
+/// <summary>Especie, cantidad, precio y nota: lo mínimo para armar las líneas del pedido de cliente.</summary>
+public sealed record LineaCantidadPrecio(Guid ProductoId, int Cantidad, decimal Precio, string? Nota);
 
 // --- Requests ---
 

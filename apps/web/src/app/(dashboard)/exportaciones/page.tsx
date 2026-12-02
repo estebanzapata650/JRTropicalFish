@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import type { Venta } from "@/lib/crm";
 import type { Embarque } from "@/lib/exportaciones";
+import type { PedidoCliente } from "@/lib/inventario";
 import { PERMISOS } from "@/lib/permisos";
 import { exigirPermiso } from "@/lib/usuario-actual";
 import { EmbarquesCliente } from "./EmbarquesCliente";
@@ -23,10 +24,12 @@ export default async function ExportacionesPage({ searchParams }: { searchParams
     if (existente?.id) redirect(`/exportaciones/${existente.id}`);
   }
 
-  const [embarques, ventas] = await Promise.all([
+  const [embarques, ventas, pedidos] = await Promise.all([
     apiFetch<Embarque[]>("/api/v1/exportaciones/embarques", { token }),
     gestionar ? apiFetch<Venta[]>("/api/v1/crm/ventas", { token }) : Promise.resolve([]),
+    permisos.includes(PERMISOS.INVENTARIO_LEER) ? apiFetch<PedidoCliente[]>("/api/v1/pedidos", { token }) : Promise.resolve([]),
   ]);
+  const bodega = Object.fromEntries(pedidos.map((p) => [p.id, { estado: p.estado, unidades: p.unidades, despachadas: p.despachadas }]));
   const conEmbarque = new Set(embarques.map((e) => e.ventaId));
   const disponibles = ventas
     .filter((v) => v.tipoVenta === "exportacion" && !conEmbarque.has(v.id))
@@ -38,6 +41,7 @@ export default async function ExportacionesPage({ searchParams }: { searchParams
       ventasDisponibles={disponibles}
       ventaInicial={typeof venta === "string" && disponibles.some((v) => v.id === venta) ? venta : null}
       puedeCrear={gestionar}
+      bodega={bodega}
     />
   );
 }

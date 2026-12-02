@@ -293,6 +293,125 @@ public class EmbarqueService(
         return avisos;
     }
 
+    /// <summary>
+    /// Adición con la preinvoice aprobada: no la toca. Se suma al pedido de cliente (bodega la alista y despacha desde
+    /// inventario) y llega a la factura por el empaque. Exige el motivo y queda en el historial.
+    /// </summary>
+    public async Task<Resultado<IReadOnlyList<EmbarqueAdicionFila>>> AgregarAdicionAsync(
+        Guid id, AgregarAdicionRequest r, AlcanceCrm alcance, CancellationToken ct = default)
+    {
+        if (await Visible(id, alcance, ct) is not { } e)
+        {
+            return NoExiste();
+        }
+
+        if (!ReglasEmbarque.AdmiteAdiciones(e.Estado))
+        {
+            return Error.Conflicto(ReglasEmbarque.PreinvoiceAprobada(e.Estado)
+                ? "El embarque ya está facturado: no admite adiciones."
+                : "La preinvoice todavía no está aprobada: agrega la especie en la preinvoice.");
+        }
+
+        if (r.Cantidad is <= 0 or > ReglasStock.CantidadMaxima || r.Precio is < 0 or > 1_000_000)
+        {
+            return Error.Validacion("La adición necesita una cantidad mayor que cero y un precio no negativo.");
+        }
+
+        if (ReglasPedido.ValidarMotivo(r.Motivo) is not null)
+        {
+            return Error.Validacion("Escribe el motivo de la adición (por ejemplo: el cliente pidió 20 más por WhatsApp).");
+        }
+
+        var catalogo = (await productos.ListarAsync(ct)).ToDictionary(p => p.Id);
+        if (!catalogo.TryGetValue(r.ProductoId, out var producto))
+        {
+            return Error.Validacion("La especie no existe en el catálogo.");
+        }
+
+        var preinvoice = await embarques.LineasAsync(id, ct);
+        var precio = r.Precio
+                     ?? preinvoice.FirstOrDefault(l => l.ProductoId == r.ProductoId)?.Precio
+                     ?? (await PreciosAsync(e.ListaPreciosId, ct)).GetValueOrDefault(r.ProductoId);
+        if (precio <= 0)
+        {
+            return Error.Validacion($"{producto.Codigo} no tiene precio en la lista del embarque: escribe el precio de la adición.");
+        }
+
+        var adicion = new EmbarqueAdicion
+        {
+            EmbarqueId = id,
+            ProductoId = r.ProductoId,
+            Cantidad = r.Cantidad,
+            Precio = precio,
+            Motivo = r.Motivo!.Trim(),
+            RegistradaPor = usuario.Nombre,
+        };
+        var actuales = await embarques.AdicionesAsync(id, ct);
+        var conNueva = actuales
+            .Append(new EmbarqueAdicionFila(adicion.Id, r.ProductoId, producto.Codigo, producto.NombreCientifico, null, null, r.Cantidad, precio, adicion.Motivo, adicion.RegistradaPor, reloj.AhoraUtc))
+            .ToList();
+        if (await SincronizarPedidoAsync(e, ComoLineas(preinvoice), alcance, ct, conNueva) is { } fallo)
+        {
+            return Error.Conflicto(fallo);
+        }
+
+        await embarques.CrearAdicionAsync(adicion, reloj.AhoraUtc, ct);
+        await auditoria.CambiosAsync(
+            Entidad, id, [new CambioAuditado("Adición", null, $"{producto.Codigo} +{r.Cantidad} × USD {precio:0.####} · {adicion.Motivo}")], ct);
+        return Resultado<IReadOnlyList<EmbarqueAdicionFila>>.Ok(await embarques.AdicionesAsync(id, ct));
+    }
+
+    /// <summary>Quita una adición (y la saca del pedido). No se puede si ya se despachó lo que quedaría de más.</summary>
+    public async Task<Resultado<IReadOnlyList<EmbarqueAdicionFila>>> EliminarAdicionAsync(
+        Guid id, Guid adicionId, AlcanceCrm alcance, CancellationToken ct = default)
+    {
+        if (await Visible(id, alcance, ct) is not { } e)
+        {
+            return NoExiste();
+        }
+
+        if (!ReglasEmbarque.AdmiteAdiciones(e.Estado))
+        {
+            return Error.Conflicto("El embarque ya está facturado: las adiciones no cambian.");
+        }
+
+        var actuales = await embarques.AdicionesAsync(id, ct);
+        if (actuales.FirstOrDefault(a => a.Id == adicionId) is not { } quitada)
+        {
+            return Error.NoEncontrado("La adición no existe.");
+        }
+
+        var sin = actuales.Where(a => a.Id != adicionId).ToList();
+        if (await SincronizarPedidoAsync(e, ComoLineas(await embarques.LineasAsync(id, ct)), alcance, ct, sin) is { } fallo)
+        {
+            return Error.Conflicto(fallo);
+        }
+
+        await embarques.EliminarAdicionAsync(id, adicionId, ct);
+        await auditoria.CambiosAsync(
+            Entidad, id, [new CambioAuditado("Adición", $"{quitada.ProductoCodigo} +{quitada.Cantidad} · {quitada.Motivo}", "Quitada")], ct);
+        return Resultado<IReadOnlyList<EmbarqueAdicionFila>>.Ok(sin);
+    }
+
+    /// <summary>Pedido de cliente del embarque con lo despachado por bodega (null si la venta aún no tiene pedido).</summary>
+    private async Task<PedidoDelEmbarque?> PedidoDelEmbarqueAsync(EmbarqueFila e, CancellationToken ct)
+    {
+        var pedido = e.PedidoClienteId is { } pid ? await pedidos.ObtenerAsync(pid, ct) : await pedidos.PorVentaAsync(e.VentaId, ct);
+        if (pedido is null)
+        {
+            return null;
+        }
+
+        var porEspecie = (await pedidos.LineasAsync(pedido.Id, ct))
+            .GroupBy(l => l.ProductoId)
+            .Select(g => new DespachadoEspecie(g.Key, g.Sum(l => l.Cantidad), g.Sum(l => l.Despachada)))
+            .ToList();
+        return new PedidoDelEmbarque(pedido.Id, pedido.Codigo, pedido.Estado, pedido.Unidades, pedido.Despachadas, porEspecie);
+    }
+
+    private static List<EmbarqueLinea> ComoLineas(IReadOnlyList<EmbarqueLineaFila> filas) =>
+        filas.Select(l => new EmbarqueLinea { ProductoId = l.ProductoId, Cantidad = l.Cantidad, Precio = l.Precio, Nota = l.Nota }).ToList();
+
     /// <summary>Empaque real caja por caja (bodega). Sin precio se toma el de la línea del embarque o el de la lista.</summary>
     public async Task<Resultado<Guid>> GuardarEmpaqueAsync(Guid id, GuardarEmpaqueRequest r, AlcanceCrm alcance, CancellationToken ct = default)
     {
@@ -622,7 +741,9 @@ public class EmbarqueService(
             await embarques.EnviosAsync(e.Id, ct),
             ReglasEmbarque.Calcular(e, tarifas, cargos, estimadas, reales, lineas, empaque, tipos),
             cliente?.Email,
-            cliente?.TelefonoWhatsapp);
+            cliente?.TelefonoWhatsapp,
+            await embarques.AdicionesAsync(e.Id, ct),
+            await PedidoDelEmbarqueAsync(e, ct));
     }
 
     private async Task<byte[]> GenerarAsync(EmbarqueFila e, string tipo, CancellationToken ct)
@@ -701,8 +822,18 @@ public class EmbarqueService(
     }
 
     /// <summary>Lleva las especies al pedido de cliente de la venta (lo crea si no existe) para que bodega despache.</summary>
-    private async Task<string?> SincronizarPedidoAsync(EmbarqueFila e, IReadOnlyList<EmbarqueLinea> lineas, AlcanceCrm alcance, CancellationToken ct)
+    /// <summary>
+    /// Lleva al pedido de cliente la preinvoice más las adiciones (<paramref name="adiciones"/> o, si no se dan, las guardadas).
+    /// Devuelve el problema si no se pudo; null si quedó al día.
+    /// </summary>
+    private async Task<string?> SincronizarPedidoAsync(
+        EmbarqueFila e, IReadOnlyList<EmbarqueLinea> preinvoice, AlcanceCrm alcance, CancellationToken ct,
+        IReadOnlyList<EmbarqueAdicionFila>? adiciones = null)
     {
+        adiciones ??= await embarques.AdicionesAsync(e.Id, ct);
+        var lineas = ReglasEmbarque.LineasConAdiciones(
+            preinvoice.Select(l => new LineaCantidadPrecio(l.ProductoId, l.Cantidad, l.Precio, l.Nota)),
+            adiciones.Select(a => new LineaCantidadPrecio(a.ProductoId, a.Cantidad, a.Precio, null)));
         var pedido = e.PedidoClienteId is { } pid ? await pedidos.ObtenerAsync(pid, ct) : await pedidos.PorVentaAsync(e.VentaId, ct);
         if (pedido is not null && pedido.Estado is EstadosPedidoCliente.Despachado or EstadosPedidoCliente.Cancelado)
         {

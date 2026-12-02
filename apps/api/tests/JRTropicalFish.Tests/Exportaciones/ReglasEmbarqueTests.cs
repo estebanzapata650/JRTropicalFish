@@ -156,6 +156,29 @@ public class ReglasEmbarqueTests
     public void Transiciones_manuales(string actual, string nuevo, bool valida) =>
         Assert.Equal(valida, ReglasEmbarque.TransicionManualValida(actual, nuevo));
 
+    [Fact]
+    public void Las_adiciones_se_suman_a_la_preinvoice_por_especie()
+    {
+        Guid a = Guid.NewGuid(), b = Guid.NewGuid(), c = Guid.NewGuid();
+        var lineas = ReglasEmbarque.LineasConAdiciones(
+            [new(a, 50, 3.2m, "nota"), new(b, 10, 1m, null)],
+            [new(c, 20, 5m, null), new(a, 10, 4m, null), new(c, 5, 6m, null)]);
+        Assert.Equal([a, b, c], lineas.Select(l => l.ProductoId));
+        Assert.Equal(60, lineas[0].Cantidad);
+        Assert.Equal(3.2m, lineas[0].Precio);
+        Assert.Equal("nota", lineas[0].Nota);
+        Assert.Equal(25, lineas[2].Cantidad);
+        Assert.Equal(5m, lineas[2].Precio);
+    }
+
+    [Theory]
+    [InlineData(EstadosEmbarque.PreinvoiceEnviada, false)]
+    [InlineData(EstadosEmbarque.Confirmado, true)]
+    [InlineData(EstadosEmbarque.Empacado, true)]
+    [InlineData(EstadosEmbarque.Facturado, false)]
+    public void Adiciones_con_la_preinvoice_aprobada_y_antes_de_facturar(string estado, bool admite) =>
+        Assert.Equal(admite, ReglasEmbarque.AdmiteAdiciones(estado));
+
     [Theory]
     [InlineData(EstadosEmbarque.Borrador, false)]
     [InlineData(EstadosEmbarque.PreinvoiceEnviada, false)]

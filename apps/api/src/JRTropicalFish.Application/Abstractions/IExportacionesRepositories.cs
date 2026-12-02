@@ -45,6 +45,12 @@ public interface IEmbarqueRepository
 
     Task<IReadOnlyList<EmbarqueEmpaqueFila>> EmpaqueAsync(Guid id, CancellationToken ct = default);
 
+    Task<IReadOnlyList<EmbarqueAdicionFila>> AdicionesAsync(Guid id, CancellationToken ct = default);
+
+    Task CrearAdicionAsync(EmbarqueAdicion a, DateTime fecha, CancellationToken ct = default);
+
+    Task EliminarAdicionAsync(Guid embarqueId, Guid adicionId, CancellationToken ct = default);
+
     Task<IReadOnlyList<DocumentoEmbarqueFila>> DocumentosAsync(Guid id, CancellationToken ct = default);
 
     Task<IReadOnlyList<EnvioDocumentoFila>> EnviosAsync(Guid id, CancellationToken ct = default);

@@ -129,6 +129,21 @@ public class EmbarquesController(EmbarqueService service, IUsuarioActual usuario
         return resultado.Exitoso ? Ok(new { avisos = resultado.Valor }) : ResultadoHttp.Error(resultado.Error!);
     }
 
+    [HttpGet("{id:guid}/adiciones")]
+    [RequierePermiso(Permisos.ExportacionesLeer)]
+    public async Task<IActionResult> Adiciones(Guid id, CancellationToken ct) =>
+        (await service.ObtenerAsync(id, Alcance, ct)) is { Exitoso: true } d ? Ok(d.Valor.Adiciones) : NotFound(new { error = "El embarque no existe." });
+
+    [HttpPost("{id:guid}/adiciones")]
+    [RequierePermiso(Permisos.ExportacionesGestionar)]
+    public async Task<IActionResult> AgregarAdicion(Guid id, AgregarAdicionRequest request, CancellationToken ct) =>
+        (await service.AgregarAdicionAsync(id, request, Alcance, ct)).ARespuesta();
+
+    [HttpDelete("{id:guid}/adiciones/{adicionId:guid}")]
+    [RequierePermiso(Permisos.ExportacionesGestionar)]
+    public async Task<IActionResult> EliminarAdicion(Guid id, Guid adicionId, CancellationToken ct) =>
+        (await service.EliminarAdicionAsync(id, adicionId, Alcance, ct)).ARespuesta();
+
     [HttpPut("{id:guid}/empaque")]
     [RequierePermiso(Permisos.ExportacionesEmpacar)]
     public async Task<IActionResult> Empaque(Guid id, GuardarEmpaqueRequest request, CancellationToken ct) =>

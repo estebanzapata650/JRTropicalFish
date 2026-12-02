@@ -41,6 +41,7 @@ import {
   guardarClienteExportacionAction,
 } from "../actions";
 import { Aviso, EtapaEmbarque, numero } from "./comun";
+import { Adiciones } from "./Adiciones";
 import { DialogoMotivo } from "@/components/DialogoMotivo";
 import { useDetalle } from "../../compras/useDetalle";
 import type { CotizacionDetalle } from "@/lib/crm";
@@ -281,7 +282,7 @@ export function FichaEmbarque({
         />
       </section>
 
-      <EtapaEmbarque estado={e.estado} />
+      <EtapaEmbarque estado={e.estado} pedido={d.pedido} />
 
       <DialogoMotivo
         abierto={reabrir !== null}
@@ -342,6 +343,9 @@ export function FichaEmbarque({
         />
       ) : null}
       {paso === "cargue" ? <PasoOrdenCargue d={d} /> : null}
+      {paso === "empaque" ? (
+        <Adiciones d={d} productos={productos} puede={puedeGestionar} />
+      ) : null}
       {paso === "empaque" ? (
         <PasoEmpaque
           d={d}

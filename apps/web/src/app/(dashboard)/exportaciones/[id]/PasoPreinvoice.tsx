@@ -76,9 +76,9 @@ export function PasoPreinvoice({
           <Lock className="mt-0.5 size-4 shrink-0 text-texto-suave" aria-hidden />
           <span>
             <strong className="font-medium">Preinvoice aprobada:</strong> las especies, cantidades, precios, la lista y el
-            descuento ya no cambian. Se puede ver, descargar y reenviar. Las adiciones o faltantes del despacho se registran
-            en <strong className="font-medium">Empaque</strong> y salen en la factura. Para corregir la preinvoice:
-            «Reabrir preinvoice» (arriba), con el motivo.
+            descuento ya no cambian. Se puede ver, descargar y reenviar. Si el cliente pide más, regístralo en{" "}
+            <strong className="font-medium">Empaque → Adiciones</strong>: va al pedido para el picking y a la factura. Para
+            corregir la preinvoice: «Reabrir preinvoice» (arriba), con el motivo.
           </span>
         </p>
       ) : null}

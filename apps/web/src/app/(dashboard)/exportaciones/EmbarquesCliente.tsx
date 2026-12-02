@@ -40,7 +40,10 @@ export function EmbarquesCliente({
   ventasDisponibles,
   ventaInicial,
   puedeCrear,
+  bodega = {},
 }: {
+  /** Por id de pedido de cliente: lo que lleva despachado bodega. */
+  bodega?: Record<string, { estado: string; unidades: number; despachadas: number }>;
   embarques: Embarque[];
   ventasDisponibles: VentaOpcion[];
   ventaInicial: string | null;
@@ -196,6 +199,13 @@ export function EmbarquesCliente({
                   texto={ESTADOS_EMBARQUE[e.estado]}
                   tono={tonoEmbarque(e.estado)}
                 />
+                {e.pedidoClienteId && bodega[e.pedidoClienteId] ? (
+                  <p className="mt-1 text-xs whitespace-nowrap text-texto-suave">
+                    Bodega {bodega[e.pedidoClienteId].despachadas.toLocaleString("es-CO")}/
+                    {bodega[e.pedidoClienteId].unidades.toLocaleString("es-CO")}
+                    {bodega[e.pedidoClienteId].estado === "despachado" ? " ✓" : ""}
+                  </p>
+                ) : null}
               </td>
             </tr>
           ))}

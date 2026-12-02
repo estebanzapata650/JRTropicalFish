@@ -5,6 +5,7 @@ import { Check, Download, Eye, Lock, MessageCircle, Send } from "lucide-react";
 import { Dialogo } from "@/components/Dialogo";
 import { Campo } from "@/components/campos";
 import { enlaceWhatsapp, numeroWhatsapp } from "@/lib/crm";
+import { ESTADOS_PEDIDO_CLIENTE } from "@/lib/inventario";
 import { nombreDocumento, usd, type EmbarqueDetalle, type LineaCargo } from "@/lib/exportaciones";
 import { botonPrimarioClass, botonSecundarioClass, inputClass, textareaClass } from "@/lib/estilos";
 import { enviarDocumentoAction } from "../actions";
@@ -267,15 +268,16 @@ const QUE_SIGUE: Record<string, string> = {
   borrador: "Arma la preinvoice (especies y precios) y envíala al cliente.",
   preinvoice_enviada: "Esperando que el cliente apruebe la preinvoice. Cuando la apruebe: «Cliente confirmó».",
   confirmado:
-    "La preinvoice está aprobada y bloqueada. Ahora: trámites (proforma, VUCE, DEX) y empaque real en bodega. Si salen especies o peces de más o de menos, se registran en Empaque y van a la factura.",
-  empacado: "Empaque terminado. Ahora: emitir la factura (sale del empaque real, con sus adiciones).",
+    "La preinvoice está aprobada y bloqueada. Ahora: trámites (proforma, VUCE, DEX) y empaque real en bodega. Si el cliente pide más, regístralo en Empaque → «Adiciones»: va al pedido para el picking y a la factura.",
+  empacado: "Empaque terminado. Ahora: emitir la factura (sale del empaque real, con sus adiciones). Todavía se pueden registrar adiciones.",
   facturado: "Factura emitida. Ahora: DOA, nota crédito y balance.",
   cerrado: "Embarque cerrado.",
   cancelado: "Embarque cancelado.",
 };
 
 /** Franja «dónde voy»: las cuatro etapas del embarque con la actual resaltada y lo que hay que hacer. */
-export function EtapaEmbarque({ estado }: { estado: string }) {
+export function EtapaEmbarque({ estado, pedido }: { estado: string; pedido: EmbarqueDetalle["pedido"] }) {
+  const bodegaTermino = pedido?.estado === "despachado" && estado === "confirmado";
   const actual = estado === "cerrado" ? ETAPAS.length : ETAPAS.findIndex((e) => e.estados.includes(estado));
   return (
     <section aria-label="Dónde va el embarque" className="flex flex-col gap-2 rounded-md border border-borde bg-superficie-alterna p-3">
@@ -307,6 +309,20 @@ export function EtapaEmbarque({ estado }: { estado: string }) {
       <p className="text-sm text-texto">
         <span className="font-medium">Dónde vas:</span> {QUE_SIGUE[estado] ?? ""}
       </p>
+      {pedido ? (
+        <p className="text-sm text-texto">
+          <span className="font-medium">Bodega:</span> pedido {pedido.codigo}{" "}
+          {`(${(ESTADOS_PEDIDO_CLIENTE[pedido.estado] ?? pedido.estado).toLowerCase()}):`} {pedido.despachadas.toLocaleString("es-CO")} de{" "}
+          {pedido.unidades.toLocaleString("es-CO")} peces despachados
+          {pedido.unidades > 0 ? ` (${Math.round((pedido.despachadas * 100) / pedido.unidades)} %)` : ""}
+        </p>
+      ) : null}
+      {bodegaTermino ? (
+        <p role="status" className="rounded-md bg-exito-fondo px-3 py-2 text-sm font-medium text-exito-texto">
+          Bodega despachó el pedido: registra el empaque en «5 Empaque» (botón «Desde lo despachado») y marca «Empaque
+          terminado».
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -316,19 +332,22 @@ export function EtapaEmbarque({ estado }: { estado: string }) {
  * faltantes. Sale del empaque; no cambia la preinvoice.
  */
 export function DiferenciasPreinvoice({ d }: { d: EmbarqueDetalle }) {
-  if (d.empaque.length === 0) return null;
-  const filas = new Map<string, { codigo: string; nombre: string; pedido: number; empacado: number }>();
-  for (const l of d.lineas) {
-    const f = filas.get(l.productoId) ?? { codigo: l.productoCodigo, nombre: l.nombreCientifico, pedido: 0, empacado: 0 };
-    f.pedido += l.cantidad;
-    filas.set(l.productoId, f);
-  }
-  for (const x of d.empaque) {
-    const f = filas.get(x.productoId) ?? { codigo: x.productoCodigo, nombre: x.nombreCientifico, pedido: 0, empacado: 0 };
-    f.empacado += x.cantidad;
-    filas.set(x.productoId, f);
-  }
-  const distintas = [...filas.values()].filter((f) => f.pedido !== f.empacado);
+  if (d.empaque.length === 0 && !d.pedido?.despachadas && d.adiciones.length === 0) return null;
+  const filas = new Map<string, { codigo: string; nombre: string; pedido: number; adicion: number; despachado: number; empacado: number }>();
+  const fila = (id: string, codigo: string, nombre: string) => {
+    const f = filas.get(id) ?? { codigo, nombre, pedido: 0, adicion: 0, despachado: 0, empacado: 0 };
+    filas.set(id, f);
+    return f;
+  };
+  for (const l of d.lineas) fila(l.productoId, l.productoCodigo, l.nombreCientifico).pedido += l.cantidad;
+  for (const x of d.adiciones) fila(x.productoId, x.productoCodigo, x.nombreCientifico).adicion += x.cantidad;
+  for (const x of d.empaque) fila(x.productoId, x.productoCodigo, x.nombreCientifico).empacado += x.cantidad;
+  for (const x of d.pedido?.porEspecie ?? [])
+    if (filas.has(x.productoId)) filas.get(x.productoId)!.despachado += x.despachada;
+  const hayEmpaque = d.empaque.length > 0;
+  const distintas = [...filas.values()].filter(
+    (f) => f.adicion > 0 || f.pedido !== (hayEmpaque ? f.empacado : f.despachado) || (hayEmpaque && f.despachado > 0 && f.despachado !== f.empacado),
+  );
   return (
     <section aria-labelledby="titulo-diferencias" className="flex flex-col gap-2">
       <h2 id="titulo-diferencias" className="text-base font-semibold text-texto">
@@ -339,18 +358,30 @@ export function DiferenciasPreinvoice({ d }: { d: EmbarqueDetalle }) {
       ) : (
         <ul className="flex flex-col divide-y divide-borde rounded-md border border-borde text-sm">
           {distintas.map((f) => {
-            const dif = f.empacado - f.pedido;
+            // Lo esperado es la preinvoice más las adiciones registradas; lo que sobre de ahí no está registrado.
+            // Lo real es el empaque; mientras no haya, lo despachado por bodega.
+            const dif = (hayEmpaque ? f.empacado : f.despachado) - f.pedido - f.adicion;
             return (
               <li key={f.codigo} className="flex items-baseline justify-between gap-3 px-3 py-2">
                 <span className="min-w-0 text-texto">
                   <span className="mr-1 font-mono text-xs text-texto-suave">{f.codigo}</span>
                   <span className="italic">{f.nombre}</span>
                   <span className="block text-xs text-texto-suave">
-                    Preinvoice {f.pedido.toLocaleString("es-CO")} · empacado {f.empacado.toLocaleString("es-CO")}
+                    Preinvoice {f.pedido.toLocaleString("es-CO")}
+                    {f.adicion ? ` · adición +${f.adicion.toLocaleString("es-CO")}` : ""}
+                    {d.pedido ? ` · despachado ${f.despachado.toLocaleString("es-CO")}` : ""}
+                    {hayEmpaque ? ` · empacado ${f.empacado.toLocaleString("es-CO")}` : ""}
+                    {hayEmpaque && f.despachado > 0 && f.despachado !== f.empacado ? (
+                      <span className="block font-medium text-advertencia-texto">El empaque no coincide con lo despachado.</span>
+                    ) : null}
                   </span>
                 </span>
-                <span className={`shrink-0 font-medium tabular-nums ${dif > 0 ? "text-exito-texto" : "text-advertencia-texto"}`}>
-                  {dif > 0 ? `Adición +${dif.toLocaleString("es-CO")}` : `Faltan ${(-dif).toLocaleString("es-CO")}`}
+                <span className={`shrink-0 text-right font-medium tabular-nums ${dif === 0 ? "text-exito-texto" : "text-advertencia-texto"}`}>
+                  {dif === 0
+                    ? `Adición +${f.adicion.toLocaleString("es-CO")}`
+                    : dif > 0
+                      ? `+${dif.toLocaleString("es-CO")} sin registrar`
+                      : `Faltan ${(-dif).toLocaleString("es-CO")}`}
                 </span>
               </li>
             );

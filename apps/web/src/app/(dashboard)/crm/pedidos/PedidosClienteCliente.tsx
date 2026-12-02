@@ -51,6 +51,7 @@ import { useDetalle } from "../../compras/useDetalle";
 import { fijarReservaAction } from "../../sanidad/actions";
 import type { Reserva } from "@/lib/sanidad";
 import type { CotizacionDetalle } from "@/lib/crm";
+import type { AdicionEmbarque } from "@/lib/exportaciones";
 
 type Opcion = { id: string; nombre: string };
 type ListaRef = { id: string; nombre: string; moneda: string };
@@ -435,6 +436,9 @@ function DetallePedido({
   const ventaId = d?.pedido.ventaId ?? null;
   const embarque = useDetalle<{ id: string } | null>(ventaId ? `/api/exportaciones/embarques/por-venta/${ventaId}` : null);
   const [reabriendo, setReabriendo] = useState(false);
+  const adiciones = useDetalle<AdicionEmbarque[]>(embarque.datos?.id ? `/api/exportaciones/embarques/${embarque.datos.id}/adiciones` : null);
+  const adicionDe = (productoId: string) =>
+    (adiciones.datos ?? []).filter((a) => a.productoId === productoId).reduce((s, a) => s + a.cantidad, 0);
   if (cargando) return <p className="text-sm text-texto-suave">Cargando…</p>;
   if (errorCarga || !d)
     return (
@@ -510,6 +514,9 @@ function DetallePedido({
                 ) : null}
                 {l.observacion ? (
                   <p className="text-xs text-texto-suave">{l.observacion}</p>
+                ) : null}
+                {adicionDe(l.productoId) > 0 ? (
+                  <span className="block text-xs font-medium text-advertencia-texto">Incluye adición +{adicionDe(l.productoId).toLocaleString("es-CO")}</span>
                 ) : null}
               </td>
               <td className="px-3 py-2 text-right tabular-nums text-texto">

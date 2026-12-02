@@ -271,6 +271,62 @@ export type Envio = {
   creadoEn: string;
 };
 
+export type PedidoDelEmbarque = {
+  id: string;
+  codigo: string;
+  estado: string;
+  unidades: number;
+  despachadas: number;
+  porEspecie: { productoId: string; pedida: number; despachada: number }[];
+};
+
+/** Fila propuesta de empaque: caja, especie, bolsa, bolsas y peces por bolsa. */
+export type PropuestaEmpaque = { caja: string; productoId: string; tipoBolsaId: string; bolsas: number; peces: number };
+
+/**
+ * Empaque propuesto desde lo que despachó bodega: por especie, bolsas con los peces por bolsa del estándar de empaque (o,
+ * sin estándar, los del catálogo) y una bolsa más con el resto. Sin dato de peces por bolsa, todo en una bolsa. La caja
+ * sale de la orden de cargue cuando la especie está ahí; si no, la 1. Bodega ajusta lo que haga falta.
+ */
+export function empaqueDesdeDespacho(
+  despachado: { productoId: string; cantidad: number }[],
+  estandares: Pick<EstandarEmpaque, "productoId" | "tieneEstandar" | "tipoBolsaId" | "pecesMin" | "pecesMax" | "bolsaMin" | "bolsaMax">[],
+  cajaDe: (productoId: string) => string | null,
+  bolsaPorDefecto: string,
+): PropuestaEmpaque[] {
+  const filas: PropuestaEmpaque[] = [];
+  for (const { productoId, cantidad } of despachado) {
+    if (cantidad <= 0) continue;
+    const est = estandares.find((x) => x.productoId === productoId);
+    const porBolsa = (est?.tieneEstandar ? (est.pecesMax ?? est.pecesMin) : (est?.bolsaMax ?? est?.bolsaMin)) ?? cantidad;
+    const base = { caja: cajaDe(productoId) ?? "1", productoId, tipoBolsaId: (est?.tieneEstandar ? est.tipoBolsaId : null) ?? bolsaPorDefecto };
+    if (porBolsa <= 0 || porBolsa >= cantidad) {
+      filas.push({ ...base, bolsas: 1, peces: cantidad });
+      continue;
+    }
+    const llenas = Math.floor(cantidad / porBolsa);
+    filas.push({ ...base, bolsas: llenas, peces: porBolsa });
+    if (cantidad % porBolsa > 0) filas.push({ ...base, bolsas: 1, peces: cantidad % porBolsa });
+  }
+  return filas;
+}
+
+/** Adición después de aprobada la preinvoice (va al pedido de cliente y, por el empaque, a la factura). */
+export type AdicionEmbarque = {
+  id: string;
+  productoId: string;
+  productoCodigo: string;
+  nombreCientifico: string;
+  nombreComun: string | null;
+  talla: string | null;
+  cantidad: number;
+  precio: number;
+  motivo: string;
+  registradaPor: string | null;
+  creadoEn: string;
+  total: number;
+};
+
 export type EmbarqueDetalle = {
   embarque: Embarque;
   tarifas: Tarifas;
@@ -284,6 +340,9 @@ export type EmbarqueDetalle = {
   calculos: Calculos;
   clienteEmail: string | null;
   clienteWhatsapp: string | null;
+  adiciones: AdicionEmbarque[];
+  /** Pedido de cliente del embarque con lo que despachó bodega (null si la venta aún no tiene pedido). */
+  pedido: PedidoDelEmbarque | null;
 };
 
 // --- AUNAP ---

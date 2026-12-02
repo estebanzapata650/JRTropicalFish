@@ -205,6 +205,34 @@ public static class ReglasEmbarque
     public static bool PreinvoiceAprobada(string estado) =>
         estado is EstadosEmbarque.Confirmado or EstadosEmbarque.Empacado or EstadosEmbarque.Facturado or EstadosEmbarque.Cerrado;
 
+    /// <summary>Las adiciones van con la preinvoice aprobada y antes de facturar (confirmado o empacado).</summary>
+    public static bool AdmiteAdiciones(string estado) => estado is EstadosEmbarque.Confirmado or EstadosEmbarque.Empacado;
+
+    /// <summary>
+    /// Líneas del pedido de cliente: la preinvoice más las adiciones, una por especie (la cantidad se suma). El precio es el
+    /// de la preinvoice; una especie que solo llega por adición toma el de su primera adición. Orden: el de la preinvoice y
+    /// después las especies nuevas en el orden en que se agregaron.
+    /// </summary>
+    public static IReadOnlyList<LineaCantidadPrecio> LineasConAdiciones(
+        IEnumerable<LineaCantidadPrecio> preinvoice, IEnumerable<LineaCantidadPrecio> adiciones)
+    {
+        var resultado = new List<LineaCantidadPrecio>();
+        foreach (var l in preinvoice.Concat(adiciones))
+        {
+            var i = resultado.FindIndex(x => x.ProductoId == l.ProductoId);
+            if (i < 0)
+            {
+                resultado.Add(l);
+            }
+            else
+            {
+                resultado[i] = resultado[i] with { Cantidad = resultado[i].Cantidad + l.Cantidad };
+            }
+        }
+
+        return resultado;
+    }
+
     /// <summary>Volver a un paso anterior es reabrir: confirmado → preinvoice, empacado → confirmado, preinvoice → borrador.</summary>
     public static bool EsReapertura(string actual, string nuevo) => (actual, nuevo) is
         (EstadosEmbarque.Confirmado, EstadosEmbarque.PreinvoiceEnviada)
