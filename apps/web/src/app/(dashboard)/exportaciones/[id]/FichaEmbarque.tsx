@@ -48,7 +48,8 @@ import type { CotizacionDetalle } from "@/lib/crm";
 import { PasoAunap } from "./PasoAunap";
 import { PasoEmpaque } from "./PasoEmpaque";
 import { PasoBalance, PasoDoa, PasoFactura } from "./PasoFactura";
-import { PasoFlete, PasoOrdenCargue } from "./PasoFlete";
+import { PasoFlete } from "./PasoFlete";
+import { PasoOrdenCargue } from "./PasoOrdenCargue";
 import { PasoPreinvoice } from "./PasoPreinvoice";
 
 const PASOS = [
@@ -355,7 +356,7 @@ export function FichaEmbarque({
           puedeEnviar={puedeGestionar}
         />
       ) : null}
-      {paso === "cargue" ? <PasoOrdenCargue d={d} /> : null}
+      {paso === "cargue" ? <PasoOrdenCargue d={d} puede={editable && (puedeEmpacar || puedeGestionar)} /> : null}
       {paso === "empaque" ? (
         <Adiciones d={d} productos={productos} puede={puedeGestionar} />
       ) : null}

@@ -112,6 +112,25 @@ public class EmbarqueRepository(PostgresConnectionFactory conexiones) : Reposito
     public Task<IReadOnlyList<EmbarqueAdicionFila>> AdicionesAsync(Guid id, CancellationToken ct = default) =>
         ListarAsync<EmbarqueAdicionFila>("SELECT * FROM fn_embarque_adiciones(@Id::uuid)", new { Id = id }, ct);
 
+    public Task<IReadOnlyList<EmbarqueCargueFila>> CargueAsync(Guid id, CancellationToken ct = default) =>
+        ListarAsync<EmbarqueCargueFila>("SELECT * FROM fn_embarque_cargue(@Id::uuid)", new { Id = id }, ct);
+
+    public Task GuardarCargueAsync(Guid id, IReadOnlyList<EmbarqueCargue> filas, string? usuario, DateTime fecha, CancellationToken ct = default) =>
+        EjecutarAsync(
+            "CALL sp_embarque_cargue_guardar(@Id::uuid, @Filas::jsonb, @Usuario::text, @Fecha::timestamptz)",
+            new
+            {
+                Id = id,
+                Filas = JsonSerializer.Serialize(filas.Select(f => new
+                {
+                    id = f.Id, producto_id = f.ProductoId, orden = f.Orden, caja = f.Caja, cajas = f.Cajas, empaque = f.Empaque,
+                    cantidad_bolsa = f.CantidadBolsa, acuarios = f.Acuarios, nota = f.Nota,
+                })),
+                Usuario = usuario,
+                Fecha = fecha,
+            },
+            ct);
+
     public Task CrearAdicionAsync(EmbarqueAdicion a, DateTime fecha, CancellationToken ct = default) =>
         EjecutarAsync(
             """

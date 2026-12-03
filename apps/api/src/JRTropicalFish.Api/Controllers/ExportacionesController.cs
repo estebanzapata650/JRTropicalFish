@@ -149,6 +149,19 @@ public class EmbarquesController(EmbarqueService service, IUsuarioActual usuario
     public async Task<IActionResult> Empaque(Guid id, GuardarEmpaqueRequest request, CancellationToken ct) =>
         (await service.GuardarEmpaqueAsync(id, request, Alcance, ct)).ARespuesta();
 
+    /// <summary>Orden de cargue armada por bodega. La guarda bodega (<c>exportaciones:empacar</c>) o quien gestiona el embarque.</summary>
+    [HttpPut("{id:guid}/orden-cargue")]
+    [RequierePermiso(Permisos.ExportacionesLeer)]
+    public async Task<IActionResult> OrdenCargue(Guid id, GuardarOrdenCargueRequest request, CancellationToken ct)
+    {
+        if (!User.HasClaim(JwtClaimTypes.Permiso, Permisos.ExportacionesEmpacar) && !User.HasClaim(JwtClaimTypes.Permiso, Permisos.ExportacionesGestionar))
+        {
+            return Forbid();
+        }
+
+        return (await service.GuardarOrdenCargueAsync(id, request, Alcance, ct)).ARespuesta();
+    }
+
     [HttpPut("{id:guid}/doa")]
     [RequierePermiso(Permisos.ExportacionesGestionar)]
     public async Task<IActionResult> Doa(Guid id, GuardarDoaRequest request, CancellationToken ct) =>

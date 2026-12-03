@@ -518,6 +518,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasOne<Producto>().WithMany().HasForeignKey(e => e.ProductoId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<EmbarqueCargue>(entity =>
+        {
+            entity.ToTable("embarque_cargue", t => t.HasCheckConstraint("ck_embarque_cargue_cajas", "cajas IS NULL OR (cajas >= 0 AND cajas <= 100)"));
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Cajas).HasPrecision(6, 2);
+            entity.Property(e => e.Caja).HasMaxLength(30);
+            entity.Property(e => e.Empaque).HasMaxLength(50);
+            entity.Property(e => e.CantidadBolsa).HasMaxLength(50);
+            entity.Property(e => e.Acuarios).HasMaxLength(200);
+            entity.Property(e => e.Nota).HasMaxLength(300);
+            entity.Property(e => e.ActualizadoPor).HasMaxLength(200);
+            entity.HasIndex(e => new { e.EmbarqueId, e.ProductoId }).IsUnique();
+            entity.HasOne<Embarque>().WithMany().HasForeignKey(e => e.EmbarqueId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Producto>().WithMany().HasForeignKey(e => e.ProductoId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<EmbarqueEmpaque>(entity =>
         {
             entity.ToTable("embarque_empaque", t =>

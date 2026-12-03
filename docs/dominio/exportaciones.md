@@ -21,7 +21,7 @@ hace el picking y el despacho de stock contra las mismas líneas (ver [`inventar
 |---|---|---|
 | 1 Pedido y preinvoice | Especies, cantidad, precio (vacío = lista), fracción de caja y empaque; despacho (vuelo, AWB, destino); cajas estimadas; certificados y cargos | **Preinvoice** (n.º año-día, como el Excel: `2026-240`), con anticipo y datos bancarios |
 | 2 Flete | Tarifas del embarque y desglose | **Estimated freight costs** |
-| 3 Orden de cargue | Qué especie va en qué caja ("13 - 14") y cómo se empaca | **Orden de cargue** (español, para bodega) |
+| 3 Orden de cargue | **La arma bodega a mano** (2026-12-03): el pedido con sus adiciones; por especie, caja n.º ("4 - 7"), cajas, empaque ("4 * 500"), cant/bolsa ("500 - 600"), acuarios y notas, en el orden de carga. Editable con la preinvoice aprobada hasta facturar (`exportaciones:empacar` o `gestionar`); no cambia precios ni cantidades; queda en el historial | **Orden de cargue** (español, horizontal, sin código AUNAP como el formato del Excel) |
 | 4 Empaque | Bodega registra caja por caja: especie, tipo de bolsa, bolsas × peces | **Packing list** |
 | 5 Factura | Cajas reales por tipo, valor real del AWB; **emitir** | **Invoice** (formato JRCH o V2 según el cliente) |
 | 6 DOA y nota crédito | Muertos que reporta el cliente por fila: DOA + ADD + FINAL | **Credit note** (`12187-01`) |
@@ -40,8 +40,7 @@ El número sale de la ficha del cliente. Los importados del Excel vienen como `i
 en `lib/crm.ts`). El diálogo muestra el número con el que se abrirá el chat.
 
 En la ficha, **Factura** y **Saldo** muestran «—» (pendiente del empaque) hasta que hay empaque real: antes solo sumarían
-los cargos. Las especies de la preinvoice muestran su **código AUNAP** (o «Sin código AUNAP»), y la orden de cargue en PDF
-lleva la columna AUNAP, como la orden del Excel, para saber qué número va en la VUCE.
+los cargos. Las especies de la preinvoice muestran su **código AUNAP** (o «Sin código AUNAP»); ahí se ve qué número va en la VUCE.
 
 ## Cálculos (`Application/Exportaciones/ReglasEmbarque.cs`, mismas fórmulas del Excel)
 
@@ -50,7 +49,9 @@ lleva la columna AUNAP, como la orden del Excel, para saber qué número va en l
 - **Flete** (hoja *Est. Freight Costs*): kg = Σ cajas × kg/caja; cargo por peso = kg × (tarifa cliente + fuel
   + JP fee); VSC = kg × tarifa con mínimo; DBC % sobre el cargo por peso; DF % sobre el due agent; + due agent
   + due carrier.
-- **Orden de cargue**: acumulado de fracciones; caja inicio = ⌊anterior⌋ + 1, fin = ⌈acumulado⌉.
+- **Orden de cargue**: manual (`embarque_cargue`, `ReglasEmbarque.OrdenCargueManual`). Lo que bodega no ha tocado parte
+  del empaque y la fracción de caja de la preinvoice; lo guardado manda. El cálculo por fracciones (caja inicio =
+  ⌊anterior⌋ + 1, fin = ⌈acumulado⌉) queda solo como estimado de cajas de la preinvoice.
 - **Factura**: por fila del empaque real (bolsas × peces × precio); descuento; cajas reales con heat packs;
   cargos; AWB real (o el estimado mientras no exista).
 - **Nota crédito**: (DOA + ADD + FINAL) × precio, agrupado por especie, menos el descuento.

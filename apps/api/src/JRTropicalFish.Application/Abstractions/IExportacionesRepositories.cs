@@ -47,6 +47,11 @@ public interface IEmbarqueRepository
 
     Task<IReadOnlyList<EmbarqueAdicionFila>> AdicionesAsync(Guid id, CancellationToken ct = default);
 
+    Task<IReadOnlyList<EmbarqueCargueFila>> CargueAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Reemplaza la orden de cargue del embarque (las filas en su orden).</summary>
+    Task GuardarCargueAsync(Guid id, IReadOnlyList<EmbarqueCargue> filas, string? usuario, DateTime fecha, CancellationToken ct = default);
+
     Task CrearAdicionAsync(EmbarqueAdicion a, DateTime fecha, CancellationToken ct = default);
 
     Task EliminarAdicionAsync(Guid embarqueId, Guid adicionId, CancellationToken ct = default);

@@ -347,7 +347,28 @@ export type EmbarqueDetalle = {
   pago: import("./crm").PagoVentaResumen | null;
   /** Código AUNAP por producto (id → código) de las especies del embarque; falta la clave si el producto no lo tiene. */
   codigosAunap: Record<string, string> | null;
+  /** Orden de cargue armada por bodega (pedido + adiciones). */
+  cargue: OrdenCargue | null;
 };
+
+export type FilaCargue = {
+  productoId: string;
+  productoCodigo: string;
+  especie: string;
+  nombreCientifico: string;
+  talla: string | null;
+  cantidadPreinvoice: number;
+  cantidadAdicion: number;
+  cantidad: number;
+  caja: string | null;
+  cajas: number | null;
+  empaque: string | null;
+  cantidadBolsa: string | null;
+  acuarios: string | null;
+  nota: string | null;
+};
+
+export type OrdenCargue = { filas: FilaCargue[]; actualizadoPor: string | null; actualizadoEn: string | null; totalCajas: number };
 
 // --- AUNAP ---
 

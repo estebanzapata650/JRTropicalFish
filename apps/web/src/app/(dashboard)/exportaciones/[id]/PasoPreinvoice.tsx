@@ -602,7 +602,7 @@ function Especies({
           <strong className="font-medium text-texto">Fracción de caja</strong>: qué parte de una caja ocupa la especie
           (0,25 = un cuarto, 0,5 = media, 1 = caja entera).{" "}
           <strong className="font-medium text-texto">Empaque</strong>: bolsas × peces por bolsa (2*140 = 2 bolsas de 140
-          peces). Los dos arman la orden de cargue. Todo se sincroniza con el pedido de cliente.
+          peces). Estiman las cajas de la preinvoice y son el punto de partida de la orden de cargue, que arma bodega. Todo se sincroniza con el pedido de cliente.
         </p>
       </div>
       <ul className="flex flex-col gap-3">

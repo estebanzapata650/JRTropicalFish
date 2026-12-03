@@ -134,34 +134,36 @@ public static class DocumentosEmbarque
         ]);
     }
 
-    /// <summary>Orden de cargue para bodega (en español): qué especie va en qué caja y cómo se empaca.</summary>
+    /// <summary>
+    /// Orden de cargue para bodega (en español), tal como la armó bodega: especies del pedido con sus adiciones, en su
+    /// orden, con caja, cajas, empaque, cantidad por bolsa, acuarios y notas (como el formato del Excel, sin código AUNAP).
+    /// </summary>
     private static InformeModelo OrdenCargue(DatosDocumento d)
     {
         var e = d.Detalle.Embarque;
-        // Código AUNAP de cada especie, como en la orden del Excel: así se sabe qué número va en la VUCE.
-        var aunap = d.Detalle.Lineas.ToDictionary(
-            l => l.ProductoCodigo,
-            l => d.Detalle.CodigosAunap?.GetValueOrDefault(l.ProductoId) ?? "—");
-        var filas = d.Detalle.Calculos.OrdenCargue
-            .Select(o => Fila(o.Cajas, o.ProductoCodigo, o.Especie, o.Cantidad.ToString("N0", Espanol), aunap.GetValueOrDefault(o.ProductoCodigo, "—"),
-                o.Empaque ?? "", o.Nota ?? ""))
+        var orden = d.Detalle.Cargue ?? new OrdenCargue([], null, null);
+        var filas = orden.Filas
+            .Select(f => Fila(
+                f.Caja ?? "", f.ProductoCodigo, f.Especie,
+                f.CantidadAdicion > 0 ? $"{f.Cantidad.ToString("N0", Espanol)} (+{f.CantidadAdicion.ToString("N0", Espanol)} adic.)" : f.Cantidad.ToString("N0", Espanol),
+                f.Cajas is { } c ? c.ToString("0.##", Espanol) : "", f.Empaque ?? "", f.CantidadBolsa ?? "", f.Acuarios ?? "", f.Nota ?? ""))
             .ToList();
-        var cajas = d.Detalle.Calculos.Preinvoice.CajasSugeridas;
         return new InformeModelo("Orden de cargue", $"{e.Codigo} · {e.ClienteNombre}", d.Empresa.RazonSocial, d.GeneradoPor, d.AhoraUtc,
         [
             new SeccionCampos("",
             [
                 new("Cliente", e.ClienteNombre), new("Fecha de despacho", e.FechaDespacho?.ToString("dd/MM/yyyy") ?? "—"),
                 new("Aerolínea", e.Aerolinea), new("AWB", e.Awb), new("Especies", filas.Count.ToString(Espanol)),
-                new("Cajas (aprox.)", Math.Ceiling(cajas).ToString(Espanol)),
+                new("Cajas", orden.TotalCajas > 0 ? orden.TotalCajas.ToString("0.##", Espanol) : "—"),
             ]),
-            new SeccionTabla("", ["CAJA N°", "CÓDIGO", "ESPECIE", "CANTIDAD", "AUNAP", "EMPAQUE", "NOTAS"], filas, [3, 3, 11, 4, 3, 4, 5])
+            new SeccionTabla("", ["CAJA N°", "CÓDIGO", "ESPECIE", "CANTIDAD", "CAJAS", "EMPAQUE", "CANT/BOLSA", "ACUARIOS", "NOTAS"], filas,
+                [6, 6, 20, 10, 5, 8, 8, 10, 14])
             {
-                Alineaciones = [C, I, I, D, C, C, I],
+                Alineaciones = [C, I, I, D, C, C, C, I, I],
                 Compacta = true,
             },
         ])
-        { Logo = d.Logo };
+        { Logo = d.Logo, Horizontal = true };
     }
 
     private static InformeModelo Empaque(DatosDocumento d)

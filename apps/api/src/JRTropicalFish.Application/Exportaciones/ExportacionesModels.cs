@@ -207,7 +207,8 @@ public sealed record EmbarqueDetalle(
     IReadOnlyList<EmbarqueAdicionFila> Adiciones,
     PedidoDelEmbarque? Pedido,
     JRTropicalFish.Application.Crm.PagoVentaResumen? Pago = null,
-    IReadOnlyDictionary<Guid, string>? CodigosAunap = null);
+    IReadOnlyDictionary<Guid, string>? CodigosAunap = null,
+    OrdenCargue? Cargue = null);
 
 /// <summary>El pedido de cliente del embarque visto desde exportaciones: cuánto despachó bodega (total y por especie).</summary>
 public sealed record PedidoDelEmbarque(
@@ -388,3 +389,48 @@ public sealed record EmbarqueAuditable(
     string CajasEstimadas,
     string CajasReales,
     string? Notas);
+
+// --- Orden de cargue (manual, la arma bodega) ---
+
+/// <summary>Lo que bodega guardó para una especie (fn_embarque_cargue).</summary>
+public sealed record EmbarqueCargueFila(
+    Guid ProductoId,
+    int Orden,
+    string? Caja,
+    decimal? Cajas,
+    string? Empaque,
+    string? CantidadBolsa,
+    string? Acuarios,
+    string? Nota,
+    string? ActualizadoPor,
+    DateTime ActualizadoEn);
+
+/// <summary>Una especie del pedido (preinvoice + adiciones) con lo que bodega escribió para cargarla.</summary>
+public sealed record FilaCargue(
+    Guid ProductoId,
+    string ProductoCodigo,
+    string Especie,
+    string NombreCientifico,
+    string? Talla,
+    int CantidadPreinvoice,
+    int CantidadAdicion,
+    string? Caja,
+    decimal? Cajas,
+    string? Empaque,
+    string? CantidadBolsa,
+    string? Acuarios,
+    string? Nota)
+{
+    public int Cantidad => CantidadPreinvoice + CantidadAdicion;
+}
+
+public sealed record OrdenCargue(IReadOnlyList<FilaCargue> Filas, string? ActualizadoPor, DateTime? ActualizadoEn)
+{
+    public decimal TotalCajas => Filas.Sum(f => f.Cajas ?? 0);
+}
+
+/// <param name="Filas">En el orden en que se cargan (el índice es la posición).</param>
+public sealed record GuardarOrdenCargueRequest(IReadOnlyList<LineaCargueRequest>? Filas);
+
+public sealed record LineaCargueRequest(
+    Guid ProductoId, string? Caja, decimal? Cajas, string? Empaque, string? CantidadBolsa, string? Acuarios, string? Nota);

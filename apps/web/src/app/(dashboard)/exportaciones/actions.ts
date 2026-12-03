@@ -44,6 +44,10 @@ export async function guardarEmpaqueAction(id: string, filas: Cuerpo[]) {
   return ejecutar(`${base}/embarques/${id}/empaque`, "PUT", { filas }, "No se pudo guardar el empaque.");
 }
 
+export async function guardarOrdenCargueAction(id: string, filas: Cuerpo[]) {
+  return ejecutar(`${base}/embarques/${id}/orden-cargue`, "PUT", { filas }, "No se pudo guardar la orden de cargue.");
+}
+
 export async function guardarDoaAction(id: string, filas: Cuerpo[]) {
   return ejecutar(`${base}/embarques/${id}/doa`, "PUT", { filas }, "No se pudo guardar el DOA.");
 }

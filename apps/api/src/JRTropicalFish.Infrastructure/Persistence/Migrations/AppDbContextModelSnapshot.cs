@@ -2076,6 +2076,84 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("JRTropicalFish.Domain.Exportaciones.EmbarqueCargue", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<string>("ActualizadoPor")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("actualizado_por");
+
+                    b.Property<string>("Acuarios")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("acuarios");
+
+                    b.Property<string>("Caja")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("caja");
+
+                    b.Property<decimal?>("Cajas")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("cajas");
+
+                    b.Property<string>("CantidadBolsa")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("cantidad_bolsa");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<Guid>("EmbarqueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("embarque_id");
+
+                    b.Property<string>("Empaque")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("empaque");
+
+                    b.Property<string>("Nota")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("nota");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer")
+                        .HasColumnName("orden");
+
+                    b.Property<Guid>("ProductoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("producto_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_embarque_cargue");
+
+                    b.HasIndex("ProductoId")
+                        .HasDatabaseName("ix_embarque_cargue_producto_id");
+
+                    b.HasIndex("EmbarqueId", "ProductoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_embarque_cargue_embarque_id_producto_id");
+
+                    b.ToTable("embarque_cargue", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_embarque_cargue_cajas", "cajas IS NULL OR (cajas >= 0 AND cajas <= 100)");
+                        });
+                });
+
             modelBuilder.Entity("JRTropicalFish.Domain.Exportaciones.EmbarqueEmpaque", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5674,6 +5752,23 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_embarque_adiciones_productos_producto_id");
+                });
+
+            modelBuilder.Entity("JRTropicalFish.Domain.Exportaciones.EmbarqueCargue", b =>
+                {
+                    b.HasOne("JRTropicalFish.Domain.Exportaciones.Embarque", null)
+                        .WithMany()
+                        .HasForeignKey("EmbarqueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_embarque_cargue_embarques_embarque_id");
+
+                    b.HasOne("JRTropicalFish.Domain.Catalogos.Producto", null)
+                        .WithMany()
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_embarque_cargue_productos_producto_id");
                 });
 
             modelBuilder.Entity("JRTropicalFish.Domain.Exportaciones.EmbarqueEmpaque", b =>

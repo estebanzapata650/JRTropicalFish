@@ -555,3 +555,36 @@ public class ParametrosEmpaque
 
     public DateTime? ActualizadoEn { get; set; }
 }
+
+/// <summary>
+/// Una línea de la orden de cargue, armada a mano por bodega: por especie del pedido (preinvoice + adiciones), en qué
+/// caja va, cuántas cajas ocupa, el empaque, la cantidad por bolsa y de qué acuarios sale. No cambia precios ni cantidades.
+/// </summary>
+public class EmbarqueCargue : EntidadBase
+{
+    public Guid EmbarqueId { get; set; }
+
+    public Guid ProductoId { get; set; }
+
+    /// <summary>Posición en la orden (la que decide bodega).</summary>
+    public int Orden { get; set; }
+
+    /// <summary>Caja o cajas: "1", "4 - 7".</summary>
+    public string? Caja { get; set; }
+
+    /// <summary>Cajas que ocupa: 1, 0,5, 5.</summary>
+    public decimal? Cajas { get; set; }
+
+    /// <summary>Bolsas × peces: "1 * 120", "4/4 * 125".</summary>
+    public string? Empaque { get; set; }
+
+    /// <summary>Peces por bolsa: "120 - 140".</summary>
+    public string? CantidadBolsa { get; set; }
+
+    /// <summary>De qué acuarios se saca: "A-12, A-14".</summary>
+    public string? Acuarios { get; set; }
+
+    public string? Nota { get; set; }
+
+    public string? ActualizadoPor { get; set; }
+}

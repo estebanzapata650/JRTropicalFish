@@ -285,4 +285,67 @@ public static class ReglasEmbarque
     /// <summary>Primer nombre común ("Dainty Cory | Salt and Pepper Cory" → "Dainty Cory").</summary>
     public static string? PrimerNombre(string? nombres) =>
         string.IsNullOrWhiteSpace(nombres) ? null : nombres.Split('|')[0].Trim();
+
+    // --- Orden de cargue (manual) ---
+
+    /// <summary>
+    /// Orden de cargue: una fila por especie del pedido (preinvoice + adiciones, sumadas) con lo que bodega guardó. Lo
+    /// guardado va primero en su orden; lo que bodega aún no tocó sigue en el orden de la preinvoice, con el empaque y la
+    /// fracción de caja de la preinvoice como punto de partida. Lo guardado de una especie que ya no está en el pedido no sale.
+    /// </summary>
+    public static IReadOnlyList<FilaCargue> OrdenCargueManual(
+        IReadOnlyList<EmbarqueLineaFila> preinvoice,
+        IReadOnlyList<EmbarqueAdicionFila> adiciones,
+        IReadOnlyList<EmbarqueCargueFila> guardadas)
+    {
+        var especies = new List<(Guid Id, string Codigo, string Especie, string Cientifico, string? Talla)>();
+        var cantidades = new Dictionary<Guid, (int Preinvoice, int Adicion)>();
+        var lineas = preinvoice.OrderBy(l => l.Orden).ToDictionary(l => l.ProductoId);
+        foreach (var l in preinvoice.OrderBy(l => l.Orden))
+        {
+            especies.Add((l.ProductoId, l.ProductoCodigo, PrimerNombre(l.NombreComun) ?? l.NombreCientifico, l.NombreCientifico, l.Talla));
+            cantidades[l.ProductoId] = (l.Cantidad, 0);
+        }
+
+        foreach (var a in adiciones)
+        {
+            if (!cantidades.TryGetValue(a.ProductoId, out var c))
+            {
+                especies.Add((a.ProductoId, a.ProductoCodigo, PrimerNombre(a.NombreComun) ?? a.NombreCientifico, a.NombreCientifico, a.Talla));
+                c = (0, 0);
+            }
+
+            cantidades[a.ProductoId] = (c.Preinvoice, c.Adicion + a.Cantidad);
+        }
+
+        var guardado = guardadas.ToDictionary(g => g.ProductoId);
+        return especies
+            .Select((e, i) => (e, Posicion: guardado.TryGetValue(e.Id, out var g) ? g.Orden : int.MaxValue, Indice: i))
+            .OrderBy(x => x.Posicion).ThenBy(x => x.Indice)
+            .Select(x =>
+            {
+                var (preinv, adicion) = cantidades[x.e.Id];
+                if (guardado.TryGetValue(x.e.Id, out var g))
+                {
+                    return new FilaCargue(x.e.Id, x.e.Codigo, x.e.Especie, x.e.Cientifico, x.e.Talla, preinv, adicion,
+                        g.Caja, g.Cajas, g.Empaque, g.CantidadBolsa, g.Acuarios, g.Nota);
+                }
+
+                var linea = lineas.GetValueOrDefault(x.e.Id);
+                return new FilaCargue(x.e.Id, x.e.Codigo, x.e.Especie, x.e.Cientifico, x.e.Talla, preinv, adicion,
+                    null, linea is { FraccionCaja: > 0 } ? linea.FraccionCaja : null, linea?.Empaque, null, null, linea?.Nota);
+            })
+            .ToList();
+    }
+
+    /// <summary>Lo que bodega manda: solo especies del pedido, sin repetir, textos cortos y cajas de 0 a 100.</summary>
+    public static string? ValidarOrdenCargue(IReadOnlyList<LineaCargueRequest> filas, IReadOnlySet<Guid> delPedido) =>
+        filas.Any(f => !delPedido.Contains(f.ProductoId)) ? "Hay una especie que no está en el pedido ni en las adiciones."
+        : filas.GroupBy(f => f.ProductoId).Any(g => g.Count() > 1) ? "Una especie aparece dos veces en la orden de cargue."
+        : filas.Any(f => f.Cajas is < 0 or > 100) ? "Las cajas de una especie van de 0 a 100."
+        : filas.Any(f => f.Caja?.Trim().Length > 30) ? "La caja va hasta 30 caracteres (ej. «4 - 7»)."
+        : filas.Any(f => f.Empaque?.Trim().Length > 50 || f.CantidadBolsa?.Trim().Length > 50) ? "El empaque y la cantidad por bolsa van hasta 50 caracteres."
+        : filas.Any(f => f.Acuarios?.Trim().Length > 200) ? "Los acuarios van hasta 200 caracteres."
+        : filas.Any(f => f.Nota?.Trim().Length > 300) ? "La nota va hasta 300 caracteres."
+        : null;
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using JRTropicalFish.Application.Abstractions;
 using JRTropicalFish.Application.Archivos;
@@ -464,6 +465,62 @@ public class EmbarqueService(
         return id;
     }
 
+    /// <summary>
+    /// Orden de cargue armada a mano por bodega: caja, cajas, empaque, cantidad por bolsa, acuarios y notas de cada especie
+    /// del pedido (preinvoice + adiciones), en el orden en que se carga. Se puede cambiar con la preinvoice aprobada (no
+    /// toca precios ni cantidades) hasta facturar.
+    /// </summary>
+    public async Task<Resultado<OrdenCargue>> GuardarOrdenCargueAsync(
+        Guid id, GuardarOrdenCargueRequest r, AlcanceCrm alcance, CancellationToken ct = default)
+    {
+        if (await Visible(id, alcance, ct) is not { } e)
+        {
+            return NoExiste();
+        }
+
+        if (!EstadosEmbarque.Editables.Contains(e.Estado))
+        {
+            return Error.Conflicto("El embarque ya está facturado: la orden de cargue no cambia.");
+        }
+
+        var lineas = await embarques.LineasAsync(id, ct);
+        var adiciones = await embarques.AdicionesAsync(id, ct);
+        var filas = r.Filas ?? [];
+        var delPedido = lineas.Select(l => l.ProductoId).Concat(adiciones.Select(a => a.ProductoId)).ToHashSet();
+        if (ReglasEmbarque.ValidarOrdenCargue(filas, delPedido) is { } error)
+        {
+            return Error.Validacion(error);
+        }
+
+        var antes = await OrdenCargueAsync(id, lineas, adiciones, ct);
+        var entidades = filas.Select((f, i) => new EmbarqueCargue
+        {
+            EmbarqueId = id, ProductoId = f.ProductoId, Orden = i + 1, Caja = Limpiar(f.Caja), Cajas = f.Cajas, Empaque = Limpiar(f.Empaque),
+            CantidadBolsa = Limpiar(f.CantidadBolsa), Acuarios = Limpiar(f.Acuarios), Nota = Limpiar(f.Nota),
+        }).ToList();
+        await embarques.GuardarCargueAsync(id, entidades, usuario.Nombre, reloj.AhoraUtc, ct);
+        var despues = await OrdenCargueAsync(id, lineas, adiciones, ct);
+
+        var describir = (OrdenCargue o) => string.Join(" | ", o.Filas.Select(f =>
+            $"{f.ProductoCodigo}: caja {f.Caja ?? "—"}, {f.Cajas?.ToString("0.##", CultureInfo.InvariantCulture) ?? "—"} cajas, {f.Empaque ?? "—"}, {f.CantidadBolsa ?? "—"}/bolsa, {f.Acuarios ?? "—"}"
+            + (f.Nota is null ? "" : $", {f.Nota}")));
+        var (textoAntes, textoDespues) = (describir(antes), describir(despues));
+        if (textoAntes != textoDespues)
+        {
+            await auditoria.CambiosAsync(Entidad, id, [new CambioAuditado("Orden de cargue", textoAntes, textoDespues)], ct);
+        }
+
+        return despues;
+    }
+
+    private async Task<OrdenCargue> OrdenCargueAsync(
+        Guid id, IReadOnlyList<EmbarqueLineaFila> lineas, IReadOnlyList<EmbarqueAdicionFila> adiciones, CancellationToken ct)
+    {
+        var guardadas = await embarques.CargueAsync(id, ct);
+        var ultima = guardadas.MaxBy(g => g.ActualizadoEn);
+        return new OrdenCargue(ReglasEmbarque.OrdenCargueManual(lineas, adiciones, guardadas), ultima?.ActualizadoPor, ultima?.ActualizadoEn);
+    }
+
     /// <summary>Muertos reportados por el cliente (DOA, ADD, FINAL) por fila del empaque. Actualiza la nota crédito y el tracking.</summary>
     public async Task<Resultado<Guid>> GuardarDoaAsync(Guid id, GuardarDoaRequest r, AlcanceCrm alcance, CancellationToken ct = default)
     {
@@ -752,7 +809,8 @@ public class EmbarqueService(
             adiciones,
             await PedidoDelEmbarqueAsync(e, ct),
             await pagos.ResumenAsync(e.VentaId, ct),
-            codigosAunap);
+            codigosAunap,
+            await OrdenCargueAsync(e.Id, lineas, adiciones, ct));
     }
 
     private async Task<byte[]> GenerarAsync(EmbarqueFila e, string tipo, CancellationToken ct)
