@@ -17,6 +17,7 @@ public class AunapService(
     IEmbarqueRepository embarques,
     IConfiguracionExportacionRepository configuracion,
     IClienteRepository clientes,
+    ConfiguracionExportacionService servicioConfiguracion,
     IGeneradorInformeAunapExcel generadorExcel,
     IReloj reloj,
     ServicioAuditoria auditoria)
@@ -334,7 +335,7 @@ public class AunapService(
         var exportacion = await configuracion.ClienteAsync(e.ClienteId, ct);
         var proforma = new ProformaExcel(
             empresa.RazonSocial, numero, resumen.Permiso.ProformaFecha ?? reloj.Hoy, e.ClienteNombre, exportacion?.Direccion,
-            cliente?.Ciudad, cliente?.Pais, resumen.Proforma ?? []);
+            cliente?.Ciudad, cliente?.Pais, resumen.Proforma ?? [], await servicioConfiguracion.LogoAsync(ct));
         return new ArchivoGenerado(
             generadorExcel.GenerarProforma(proforma), $"Proforma {numero} {e.ClienteNombre}.xlsx",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");

@@ -135,9 +135,19 @@ public sealed class GeneradorInformeAunapExcel : IGeneradorInformeAunapExcel
         using var libro = new XLWorkbook();
         var hoja = libro.Worksheets.Add("Proforma");
 
-        hoja.Range("B1:G1").Merge().Value = proforma.RazonSocial;
-        hoja.Cell("B1").Style.Font.Bold = true;
-        hoja.Cell("B1").Style.Font.FontSize = 14;
+        // Logo a la izquierda (como en los PDF) y la razón social a su lado.
+        var columnaEmpresa = "B";
+        if (proforma.Logo is { Length: > 0 } logo)
+        {
+            hoja.Row(1).Height = 52;
+            hoja.AddPicture(new MemoryStream(logo)).MoveTo(hoja.Cell("B1"), 4, 2).WithSize(64, 64);
+            columnaEmpresa = "C";
+        }
+
+        hoja.Range($"{columnaEmpresa}1:G1").Merge().Value = proforma.RazonSocial;
+        hoja.Cell($"{columnaEmpresa}1").Style.Font.Bold = true;
+        hoja.Cell($"{columnaEmpresa}1").Style.Font.FontSize = 14;
+        hoja.Cell($"{columnaEmpresa}1").Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
         hoja.Range("F3:G3").Merge().Value = "PROFORMA INVOICE N°";
         hoja.Range("F4:G4").Merge().Value = proforma.Numero;
         hoja.Range("F3:G4").Style.Font.Bold = true;

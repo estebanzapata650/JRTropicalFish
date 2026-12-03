@@ -34,5 +34,23 @@ public class ProformaExcelTests
         Assert.Equal("IF(F10=\"\",\"\",E10*F10)", hoja.Cell("G10").FormulaA1);
         Assert.Equal("SUM(E10:E11)", hoja.Cell("E12").FormulaA1);
         Assert.Equal("SUM(G10:G11)", hoja.Cell("G12").FormulaA1);
+        Assert.Empty(hoja.Pictures);
+        Assert.Equal("JR TROPICAL FISH LTDA", hoja.Cell("B1").GetString());
+    }
+
+    [Fact]
+    public void Con_logo_lo_pone_arriba_a_la_izquierda()
+    {
+        // PNG de 1×1 px.
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+        var proforma = new ProformaExcel(
+            "JR TROPICAL FISH LTDA", "PRO-001", new DateOnly(2026, 12, 3), "Kamihata", null, null, null,
+            [new LineaDeclarada("91", "Characidae", "Paracheirodon axelrodi", "Cardenal", 2000, 120m)], png);
+
+        using var libro = new XLWorkbook(new MemoryStream(new GeneradorInformeAunapExcel().GenerarProforma(proforma)));
+        var hoja = libro.Worksheet("Proforma");
+
+        Assert.Single(hoja.Pictures);
+        Assert.Equal("JR TROPICAL FISH LTDA", hoja.Cell("C1").GetString());
     }
 }

@@ -247,4 +247,5 @@ public sealed record ProformaExcel(
     string? Direccion,
     string? Ciudad,
     string? Pais,
-    IReadOnlyList<LineaDeclarada> Lineas);
+    IReadOnlyList<LineaDeclarada> Lineas,
+    byte[]? Logo = null);
