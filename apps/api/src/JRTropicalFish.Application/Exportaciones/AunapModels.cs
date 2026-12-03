@@ -119,7 +119,8 @@ public sealed record ResumenAunap(
     IReadOnlyList<FilaAunap> Filas,
     IReadOnlyList<ProductoSinAunap> SinCodigo,
     bool HayEmpaque,
-    IReadOnlyList<string> Avisos);
+    IReadOnlyList<string> Avisos,
+    IReadOnlyList<LineaDeclarada>? Proforma = null);
 
 /// <summary>Una fila de un documento para autoridades: la especie AUNAP con su cantidad y valor reales.</summary>
 public sealed record LineaDeclarada(
@@ -233,3 +234,17 @@ public sealed record InformeAunap(
     int Embarques);
 
 public sealed record ArchivoGenerado(byte[] Contenido, string Nombre, string TipoContenido);
+
+/// <summary>
+/// Proforma en Excel para la VUCE: especies (código y nombres de la lista AUNAP) y cantidades reales del pedido; el valor
+/// unitario va en blanco para diligenciarlo.
+/// </summary>
+public sealed record ProformaExcel(
+    string RazonSocial,
+    string Numero,
+    DateOnly Fecha,
+    string Cliente,
+    string? Direccion,
+    string? Ciudad,
+    string? Pais,
+    IReadOnlyList<LineaDeclarada> Lineas);

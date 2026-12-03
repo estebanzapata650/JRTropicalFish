@@ -125,6 +125,89 @@ public sealed class GeneradorInformeAunapExcel : IGeneradorInformeAunapExcel
         return salida.ToArray();
     }
 
+    /// <summary>
+    /// Proforma para la VUCE, como la del libro «Formatos Comerciales»: encabezado del cliente y una fila por especie AUNAP
+    /// (código, nombre científico, nombre común, cantidad). El valor unitario va en blanco (resaltado) y el total es fórmula.
+    /// </summary>
+    public byte[] GenerarProforma(ProformaExcel proforma)
+    {
+        const int filaDatos = 10;
+        using var libro = new XLWorkbook();
+        var hoja = libro.Worksheets.Add("Proforma");
+
+        hoja.Range("B1:G1").Merge().Value = proforma.RazonSocial;
+        hoja.Cell("B1").Style.Font.Bold = true;
+        hoja.Cell("B1").Style.Font.FontSize = 14;
+        hoja.Range("F3:G3").Merge().Value = "PROFORMA INVOICE N°";
+        hoja.Range("F4:G4").Merge().Value = proforma.Numero;
+        hoja.Range("F3:G4").Style.Font.Bold = true;
+        hoja.Range("F3:G4").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        hoja.Range("F4:G4").Style.Font.FontSize = 14;
+        hoja.Range("F5:G5").Merge();
+        Fecha(hoja.Cell("F5"), proforma.Fecha);
+        hoja.Cell("F5").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+        void Dato(int fila, string etiqueta, string? valor)
+        {
+            hoja.Cell(fila, "B").Value = etiqueta;
+            hoja.Cell(fila, "B").Style.Font.Bold = true;
+            hoja.Range($"C{fila}:D{fila}").Merge().Value = valor ?? "";
+        }
+
+        Dato(3, "CLIENT", proforma.Cliente);
+        Dato(4, "ADDRESS", proforma.Direccion);
+        Dato(5, "CITY", proforma.Ciudad?.ToUpperInvariant());
+        Dato(6, "COUNTRY", proforma.Pais?.ToUpperInvariant());
+
+        string[] encabezados = ["CÓDIGO", "NOMBRE CIENTÍFICO", "NOMBRE COMÚN", "CANTIDAD", "VLR UNIT (USD)", "TOTAL (USD)"];
+        for (var i = 0; i < encabezados.Length; i++)
+        {
+            var celda = hoja.Cell(filaDatos - 1, 2 + i);
+            celda.Value = encabezados[i];
+            celda.Style.Font.Bold = true;
+            celda.Style.Fill.BackgroundColor = XLColor.FromHtml("#DDEBF7");
+            celda.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        }
+
+        var fila = filaDatos;
+        foreach (var l in proforma.Lineas)
+        {
+            Texto(hoja.Cell(fila, "B"), l.Codigo);
+            hoja.Cell(fila, "B").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            hoja.Cell(fila, "C").Value = l.NombreCientifico;
+            hoja.Cell(fila, "C").Style.Font.Italic = true;
+            hoja.Cell(fila, "D").Value = l.NombreComun;
+            hoja.Cell(fila, "E").Value = l.Cantidad;
+            hoja.Cell(fila, "F").Style.Fill.BackgroundColor = XLColor.FromHtml("#FFF2CC");
+            hoja.Cell(fila, "G").FormulaA1 = $"IF(F{fila}=\"\",\"\",E{fila}*F{fila})";
+            fila++;
+        }
+
+        if (proforma.Lineas.Count > 0)
+        {
+            var datos = hoja.Range($"B{filaDatos - 1}:G{fila - 1}");
+            datos.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+            datos.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            hoja.Cell(fila, "D").Value = "TOTAL";
+            hoja.Cell(fila, "E").FormulaA1 = $"SUM(E{filaDatos}:E{fila - 1})";
+            hoja.Cell(fila, "G").FormulaA1 = $"SUM(G{filaDatos}:G{fila - 1})";
+            hoja.Range($"D{fila}:G{fila}").Style.Font.Bold = true;
+        }
+
+        hoja.Column("E").Style.NumberFormat.Format = "#,##0";
+        hoja.Column("F").Style.NumberFormat.Format = "#,##0.00##";
+        hoja.Column("G").Style.NumberFormat.Format = "#,##0.00";
+        foreach (var (columna, ancho) in new[] { ("A", 2.0), ("B", 10.0), ("C", 32.0), ("D", 28.0), ("E", 11.0), ("F", 15.0), ("G", 15.0) })
+        {
+            hoja.Column(columna).Width = ancho;
+        }
+
+        hoja.SheetView.FreezeRows(filaDatos - 1);
+        using var salida = new MemoryStream();
+        libro.SaveAs(salida);
+        return salida.ToArray();
+    }
+
     /// <summary>"OCT-2026", como las hojas del libro.</summary>
     private static string NombreHoja(InformeAunap informe)
     {

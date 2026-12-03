@@ -42,6 +42,7 @@ export default async function EmbarquePage({ params }: { params: Promise<{ id: s
       clienteExportacion={clienteExportacion}
       puedeGestionar={gestionar}
       puedeEmpacar={empacar}
+      puedeConfigurar={permisos.includes(PERMISOS.EXPORTACIONES_CONFIGURAR)}
     />
   );
 }

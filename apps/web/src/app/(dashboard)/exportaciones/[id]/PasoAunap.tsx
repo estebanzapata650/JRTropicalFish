@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { FileCheck2, TriangleAlert } from "lucide-react";
+import { FileCheck2, FileSpreadsheet, TriangleAlert } from "lucide-react";
 import { Campo, EncabezadoTabla, Etiqueta, RejillaCampos, TablaResponsive, type TonoEtiqueta } from "@/components/campos";
 import { botonPrimarioClass, botonSecundarioClass, inputClass } from "@/lib/estilos";
 import { fecha } from "@/lib/formato";
-import { ESTADOS_AUNAP, type EmbarqueDetalle, type FilaAunap, type ResumenAunap } from "@/lib/exportaciones";
+import { Dialogo } from "@/components/Dialogo";
+import { ESTADOS_AUNAP, usd, type EmbarqueDetalle, type EspecieAunap, type FilaAunap, type ResumenAunap } from "@/lib/exportaciones";
 import { useDetalle } from "../../compras/useDetalle";
-import { generarProformaAction, guardarPermisoAunapAction } from "../actions";
+import { enlazarProductoAunapAction, generarProformaAction, guardarPermisoAunapAction } from "../actions";
+import { FormEnlaceAunap } from "../aunap/FormEnlaceAunap";
 import { Aviso, BotonesDocumento } from "./comun";
 
 const TONO: Record<FilaAunap["estado"], TonoEtiqueta> = { sin_permiso: "neutro", no_autorizada: "peligro", excede: "peligro", ok: "exito" };
@@ -20,6 +22,9 @@ const CON_PROFORMA = new Set(["confirmado", "empacado", "facturado", "cerrado"])
 /** Rayas de agua dulce: las únicas especies del despacho que necesitan CITES (igual que `ReglasInformeAunap.RequiereCites`). */
 const requiereCites = (nombre: string | null | undefined) => /^\s*(potamotrygon|paratrygon)\b/i.test(nombre ?? "");
 
+/** Valor unitario como en la proforma: hasta 4 decimales (USD 0,0575). */
+const usd4 = (v: number) => `USD ${v.toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+
 const entero = (n: number | null | undefined) => (n === null || n === undefined ? "—" : n.toLocaleString("es-CO"));
 
 /**
@@ -27,7 +32,7 @@ const entero = (n: number | null | undefined) => (n === null || n === undefined 
  * aprueba se genera la **proforma**, base de la **VUCE**; después el DEX, la factura DIAN y, si aplica, el CITES; por
  * último los documentos de aeropuerto y aduana. Todo sale de lo real y alimenta el informe mensual AUNAP.
  */
-export function PasoAunap({ d, puedeGestionar }: { d: EmbarqueDetalle; puedeGestionar: boolean }) {
+export function PasoAunap({ d, puedeGestionar, puedeConfigurar }: { d: EmbarqueDetalle; puedeGestionar: boolean; puedeConfigurar: boolean }) {
   const e = d.embarque;
   const [version, setVersion] = useState(0);
   const { cargando, datos: resumen, error } = useDetalle<ResumenAunap>(`/api/exportaciones/embarques/${e.id}/aunap`, version);
@@ -54,7 +59,14 @@ export function PasoAunap({ d, puedeGestionar }: { d: EmbarqueDetalle; puedeGest
         </p>
       ) : null}
 
-      <Proforma d={d} resumen={resumen} puede={puede} bloqueado={bloqueado} onGenerada={() => setVersion((v) => v + 1)} />
+      <Proforma
+        d={d}
+        resumen={resumen}
+        puede={puede}
+        puedeConfigurar={puedeConfigurar}
+        bloqueado={bloqueado}
+        onGenerada={() => setVersion((v) => v + 1)}
+      />
 
       <TramitesForm
         key={`${resumen.permiso?.actualizadoEn ?? "nuevo"}-${version}`}
@@ -98,12 +110,14 @@ function Proforma({
   d,
   resumen,
   puede,
+  puedeConfigurar,
   bloqueado,
   onGenerada,
 }: {
   d: EmbarqueDetalle;
   resumen: ResumenAunap;
   puede: boolean;
+  puedeConfigurar: boolean;
   bloqueado: boolean;
   onGenerada: () => void;
 }) {
@@ -141,7 +155,17 @@ function Proforma({
               <p className="text-sm text-texto-suave">{fecha(resumen.permiso?.proformaFecha)} · especies y cantidades del pedido</p>
             </div>
           </div>
-          <BotonesDocumento embarqueId={e.id} tipo="solicitud_aunap" correoCliente={null} puedeEnviar={false} />
+          <div className="flex flex-wrap items-center gap-2">
+            <BotonesDocumento embarqueId={e.id} tipo="solicitud_aunap" correoCliente={null} puedeEnviar={false} />
+            {/* Especies y cantidades reales; el valor unitario va en blanco para diligenciarlo en la VUCE. */}
+            <a
+              href={`/archivos/exportaciones/${e.id}/proforma-excel`}
+              className={`${botonSecundarioClass} gap-2`}
+              aria-label={`Descargar la proforma ${numero} en Excel, con el valor unitario en blanco`}
+            >
+              <FileSpreadsheet className="size-4" aria-hidden /> Excel
+            </a>
+          </div>
         </div>
       ) : aprobado ? (
         puede ? (
@@ -162,7 +186,142 @@ function Proforma({
         </p>
       )}
       {mensaje ? <Aviso texto={mensaje} error /> : null}
+      <LineasProforma d={d} resumen={resumen} puedeConfigurar={puedeConfigurar} onEnlazado={onGenerada} />
     </section>
+  );
+}
+
+/**
+ * Lo que dice (o dirá) la proforma, como la del Excel: código y nombres de la lista AUNAP, cantidad, valor unitario y total,
+ * todo del pedido aprobado. Los productos sin código no entran: se les asigna desde aquí (queda en el catálogo).
+ */
+function LineasProforma({
+  d,
+  resumen,
+  puedeConfigurar,
+  onEnlazado,
+}: {
+  d: EmbarqueDetalle;
+  resumen: ResumenAunap;
+  puedeConfigurar: boolean;
+  onEnlazado: () => void;
+}) {
+  const router = useRouter();
+  const [enlazando, setEnlazando] = useState<ResumenAunap["sinCodigo"][number] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pendiente, iniciar] = useTransition();
+  const especies = useDetalle<EspecieAunap[]>(enlazando ? "/api/exportaciones/aunap/especies" : null, 0);
+  const lineas = resumen.proforma ?? [];
+  if (lineas.length === 0 && resumen.sinCodigo.length === 0) return null;
+  const subtotal = lineas.reduce((s, l) => s + l.total, 0);
+  const descuento = d.embarque.descuentoPeces;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold text-texto">{resumen.permiso?.proformaNumero ? "Contenido de la proforma" : "Así quedará la proforma"}</h3>
+      <TablaResponsive compactaEnMovil>
+        <EncabezadoTabla>
+          <tr>
+            <th className="px-3 py-2 font-medium">Código</th>
+            <th className="px-3 py-2 font-medium">Nombre científico</th>
+            <th className="hidden px-3 py-2 font-medium md:table-cell">Nombre común</th>
+            <th className="px-3 py-2 text-right font-medium">Cantidad</th>
+            <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">Vlr unit.</th>
+            <th className="px-3 py-2 text-right font-medium">Total</th>
+          </tr>
+        </EncabezadoTabla>
+        <tbody>
+          {lineas.map((l) => (
+            <tr key={l.codigo} className="border-b border-borde last:border-0">
+              <td className="px-3 py-2 font-mono text-xs">{l.codigo}</td>
+              <td className="px-3 py-2">
+                <span className="italic text-texto">{l.nombreCientifico}</span>
+                <span className="block text-xs text-texto-suave md:hidden">{l.nombreComun}</span>
+              </td>
+              <td className="hidden px-3 py-2 md:table-cell">{l.nombreComun || "—"}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{entero(l.cantidad)}</td>
+              <td className="hidden px-3 py-2 text-right tabular-nums sm:table-cell">{usd4(l.precioPromedio)}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{usd(l.total)}</td>
+            </tr>
+          ))}
+          {resumen.sinCodigo.map((s) => (
+            <tr key={s.productoId} className="border-b border-borde bg-advertencia-fondo last:border-0">
+              <td className="px-3 py-2 text-xs text-advertencia-texto">Sin código</td>
+              <td className="px-3 py-2">
+                <span className="text-xs text-texto-suave">{s.productoCodigo}</span> <span className="italic text-texto">{s.nombreCientifico}</span>
+                <span className="block text-xs text-advertencia-texto">No entra en la proforma hasta tener código.</span>
+                {puedeConfigurar ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError(null);
+                      setEnlazando(s);
+                    }}
+                    className={`${botonSecundarioClass} mt-2 text-sm`}
+                    aria-label={`Asignar código AUNAP a ${s.productoCodigo}`}
+                  >
+                    Asignar código
+                  </button>
+                ) : null}
+              </td>
+              <td className="hidden px-3 py-2 md:table-cell" />
+              <td className="px-3 py-2 text-right tabular-nums">{entero(s.cantidad)}</td>
+              <td className="hidden px-3 py-2 sm:table-cell" />
+              <td className="px-3 py-2 text-right text-texto-suave">—</td>
+            </tr>
+          ))}
+        </tbody>
+      </TablaResponsive>
+      <dl className="flex flex-col items-end gap-1 text-sm">
+        <div className="flex gap-3">
+          <dt className="text-texto-suave">Subtotal</dt>
+          <dd className="tabular-nums text-texto">{usd(subtotal)}</dd>
+        </div>
+        {descuento > 0 ? (
+          <div className="flex gap-3">
+            <dt className="text-texto-suave">Descuento del cliente</dt>
+            <dd className="tabular-nums text-texto">{descuento.toLocaleString("es-CO")} %</dd>
+          </div>
+        ) : null}
+      </dl>
+      <p className="text-xs text-texto-suave">
+        Precios y cantidades son los de la preinvoice aprobada. Para cambiarlos, reabre la preinvoice con el motivo: así
+        preinvoice, proforma y factura dicen lo mismo.
+      </p>
+
+      <Dialogo
+        titulo={enlazando ? `Código AUNAP de ${enlazando.productoCodigo}` : ""}
+        abierto={enlazando !== null}
+        onCerrar={() => setEnlazando(null)}
+        ancho="max-w-xl"
+      >
+        {enlazando ? (
+          especies.datos ? (
+            <FormEnlaceAunap
+              key={enlazando.productoId}
+              producto={enlazando}
+              especies={especies.datos.filter((x) => x.activo)}
+              pendiente={pendiente}
+              error={error}
+              onGuardar={(especieId) =>
+                iniciar(async () => {
+                  const r = await enlazarProductoAunapAction(enlazando.productoId, especieId);
+                  if (r.error) {
+                    setError(r.error);
+                    return;
+                  }
+                  setEnlazando(null);
+                  onEnlazado();
+                  router.refresh();
+                })
+              }
+            />
+          ) : (
+            <p className="text-sm text-texto-suave">{especies.error ?? "Cargando el listado AUNAP…"}</p>
+          )
+        ) : null}
+      </Dialogo>
+    </div>
   );
 }
 

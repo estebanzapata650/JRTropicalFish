@@ -16,6 +16,7 @@ public class AunapService(
     IAunapRepository repositorio,
     IEmbarqueRepository embarques,
     IConfiguracionExportacionRepository configuracion,
+    IClienteRepository clientes,
     IGeneradorInformeAunapExcel generadorExcel,
     IReloj reloj,
     ServicioAuditoria auditoria)
@@ -93,10 +94,17 @@ public class AunapService(
         var empaque = await embarques.EmpaqueAsync(embarqueId, ct);
         var permiso = await repositorio.PermisoAsync(embarqueId, ct);
         var autorizados = (await repositorio.PermisoLineasAsync(embarqueId, ct)).ToDictionary(l => l.EspecieAunapId, l => l.CantidadAutorizada);
-        return ReglasAunap.Resumen(
+        var resumen = ReglasAunap.Resumen(
             [.. lineas.Select(l => (l.ProductoId, l.ProductoCodigo, l.NombreCientifico, l.Cantidad))],
             [.. empaque.Select(x => (x.ProductoId, x.Cantidad))],
             mapa, permiso, autorizados);
+
+        // Lo que llevará la proforma (las especies con código, agrupadas y con su valor real), para verlo antes de la VUCE.
+        var (proforma, _) = ReglasAunap.Agrupar(
+            lineas.Where(l => mapa.TryGetValue(l.ProductoId, out var m) && m.EspecieAunapId is not null)
+                .Select(l => (l.ProductoId, l.ProductoCodigo, l.NombreCientifico, l.Cantidad, l.Total)),
+            mapa);
+        return resumen with { Proforma = proforma };
     }
 
     /// <summary>Mapa producto → especie AUNAP (para los documentos y los avisos del embarque).</summary>
@@ -297,6 +305,39 @@ public class AunapService(
         var nombre = $"Informe AUNAP {ReglasInformeAunap.NombreMes(anio, mes)} {informe.Valor.RazonSocial}.xlsx";
         return new ArchivoGenerado(
             generadorExcel.Generar(informe.Valor), nombre, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    }
+
+    /// <summary>
+    /// Proforma en Excel: las especies y cantidades reales (como el PDF) con el valor unitario en blanco, para diligenciarlo
+    /// en la solicitud de la VUCE. Exige la proforma generada y todas las especies con código AUNAP.
+    /// </summary>
+    public async Task<Resultado<ArchivoGenerado>> ProformaExcelAsync(Guid embarqueId, AlcanceCrm alcance, CancellationToken ct = default)
+    {
+        if (await embarques.ObtenerAsync(embarqueId, ct) is not { } e || !alcance.PuedeVer(e.ComercialId))
+        {
+            return Error.NoEncontrado("El embarque no existe.");
+        }
+
+        var resumen = await ResumenDeAsync(embarqueId, ct);
+        if (resumen.Permiso?.ProformaNumero is not { } numero)
+        {
+            return Error.Validacion("Primero genera la proforma en Trámites (cuando el cliente aprueba la preinvoice).");
+        }
+
+        if (resumen.SinCodigo.Count > 0)
+        {
+            return Error.Validacion($"Hay especies sin código AUNAP ({string.Join(", ", resumen.SinCodigo.Select(s => s.ProductoCodigo))}): no se pueden declarar.");
+        }
+
+        var empresa = await configuracion.DatosEmpresaAsync(ct);
+        var cliente = await clientes.ObtenerAsync(e.ClienteId, ct);
+        var exportacion = await configuracion.ClienteAsync(e.ClienteId, ct);
+        var proforma = new ProformaExcel(
+            empresa.RazonSocial, numero, resumen.Permiso.ProformaFecha ?? reloj.Hoy, e.ClienteNombre, exportacion?.Direccion,
+            cliente?.Ciudad, cliente?.Pais, resumen.Proforma ?? []);
+        return new ArchivoGenerado(
+            generadorExcel.GenerarProforma(proforma), $"Proforma {numero} {e.ClienteNombre}.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     }
 
     private sealed record PermisoAuditable(

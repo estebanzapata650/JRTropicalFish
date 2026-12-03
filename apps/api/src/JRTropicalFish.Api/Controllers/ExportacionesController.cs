@@ -252,6 +252,21 @@ public class AunapController(AunapService service, IUsuarioActual usuario) : Crm
         return resultado.Exitoso ? Ok(new { numero = resultado.Valor }) : ResultadoHttp.Error(resultado.Error!);
     }
 
+    /// <summary>Proforma en Excel para la VUCE: especies y cantidades reales, valor unitario en blanco.</summary>
+    [HttpGet("embarques/{id:guid}/aunap/proforma/excel")]
+    [RequierePermiso(Permisos.ExportacionesLeer)]
+    public async Task<IActionResult> ProformaExcel(Guid id, CancellationToken ct)
+    {
+        var resultado = await service.ProformaExcelAsync(id, Alcance, ct);
+        if (!resultado.Exitoso)
+        {
+            return ResultadoHttp.Error(resultado.Error!);
+        }
+
+        Response.Headers.CacheControl = "private, no-store";
+        return File(resultado.Valor.Contenido, resultado.Valor.TipoContenido, resultado.Valor.Nombre);
+    }
+
     [HttpGet("aunap/municipios")]
     [RequierePermiso(Permisos.ExportacionesLeer)]
     public async Task<IActionResult> Municipios(CancellationToken ct) => Ok(await service.MunicipiosAsync(ct));

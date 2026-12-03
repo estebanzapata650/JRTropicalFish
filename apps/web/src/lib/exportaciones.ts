@@ -415,7 +415,49 @@ export type ResumenAunap = {
   sinCodigo: { productoId: string; productoCodigo: string; nombreCientifico: string; cantidad: number }[];
   hayEmpaque: boolean;
   avisos: string[];
+  /** Lo que llevará la proforma: especies con código, agrupadas por especie AUNAP, con el valor real del pedido. */
+  proforma: LineaProforma[] | null;
 };
+
+export type LineaProforma = {
+  codigo: string;
+  familia: string;
+  nombreCientifico: string;
+  nombreComun: string;
+  cantidad: number;
+  total: number;
+  precioPromedio: number;
+};
+
+const genero = (nombre: string) => nombre.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+/** Entrada genérica de la resolución: «Panaque sp.», «Crenicichla sp. 1». */
+const esGenerica = (nombre: string) => /\ssp\.?(\s|$)/i.test(nombre);
+/** Producto aún sin describir: «Panaque Sp. L191», «Leporacanthicus Cf. Galaxias», «Ancistrus L-213». */
+const sinDescribir = (nombre: string) => /\s(sp|cf|aff)\.?(\s|$)|\bL-?\d+\b/i.test(nombre);
+/** Género y especie normalizados; tolera la terminación -i/-ii (agassizi = agassizii). */
+const binomio = (nombre: string) =>
+  nombre.trim().toLowerCase().split(/\s+/).slice(0, 2).map((p) => p.replace(/ii$/, "i")).join(" ");
+
+/**
+ * Códigos AUNAP que pueden ser legítimamente los del producto: la misma especie (con tolerancia de ortografía) o, si el
+ * producto aún no está descrito (sp., cf., número L), la entrada genérica de su género («Panaque sp.»). Nunca otra especie
+ * ya descrita del mismo género. Son sugerencias: la persona confirma.
+ */
+export function sugerenciasAunap(nombreCientifico: string, especies: EspecieAunap[], maximo = 6): EspecieAunap[] {
+  const g = genero(nombreCientifico);
+  if (!g) return [];
+  const propio = binomio(nombreCientifico);
+  const generico = sinDescribir(nombreCientifico);
+  return especies
+    .filter(
+      (e) =>
+        e.activo &&
+        genero(e.nombreCientifico) === g &&
+        ((!generico && binomio(e.nombreCientifico) === propio) || (generico && esGenerica(e.nombreCientifico))),
+    )
+    .sort((a, b) => a.nombreCientifico.localeCompare(b.nombreCientifico, "es"))
+    .slice(0, maximo);
+}
 
 export const ESTADOS_AUNAP: Record<FilaAunap["estado"], string> = {
   sin_permiso: "Sin VUCE",

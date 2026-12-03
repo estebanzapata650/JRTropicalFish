@@ -150,4 +150,7 @@ public interface IEmpaqueRepository
 public interface IGeneradorInformeAunapExcel
 {
     byte[] Generar(InformeAunap informe);
+
+    /// <summary>Proforma para la VUCE con la columna de valor unitario en blanco.</summary>
+    byte[] GenerarProforma(ProformaExcel proforma);
 }

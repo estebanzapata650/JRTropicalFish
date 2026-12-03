@@ -7,24 +7,24 @@ import { Link2, Search, TriangleAlert } from "lucide-react";
 import { Dialogo } from "@/components/Dialogo";
 import {
   BotonIcono,
-  Campo,
   EncabezadoTabla,
   Etiqueta,
   TablaResponsive,
 } from "@/components/campos";
 import { PageHeader } from "@/components/PageHeader";
-import { SelectorBuscable, coincide } from "@/components/SelectorBuscable";
+import { coincide } from "@/components/SelectorBuscable";
 import {
-  botonPrimarioClass,
   botonSecundarioClass,
   inputClass,
   selectClass,
 } from "@/lib/estilos";
 import {
   cuencasAunap,
+  sugerenciasAunap,
   type EspecieAunap,
   type ProductoAunap,
 } from "@/lib/exportaciones";
+import { FormEnlaceAunap } from "./FormEnlaceAunap";
 import {
   enlazarAunapAutomaticoAction,
   enlazarProductoAunapAction,
@@ -48,7 +48,7 @@ export function AunapCliente({
   const router = useRouter();
   const [vista, setVista] = useState<"productos" | "especies">("productos");
   const [busqueda, setBusqueda] = useState("");
-  const [filtro, setFiltro] = useState<"sin" | "con" | "todos">("sin");
+  const [filtro, setFiltro] = useState<"sin" | "sugerida" | "con" | "todos">("sin");
   const [editando, setEditando] = useState<ProductoAunap | null>(null);
   const [mensaje, setMensaje] = useState<{
     tipo: "ok" | "error";
@@ -59,12 +59,26 @@ export function AunapCliente({
   const activos = productos.filter((p) => p.activo);
   const sinCodigo = activos.filter((p) => !p.especieAunapId).length;
 
+  // Sugerencia para los que no tienen código: la misma especie o, si no está descrita, la genérica «sp.» del género.
+  const sugerida = useMemo(() => {
+    const vigentes = especies.filter((e) => e.activo);
+    return new Map(
+      productos
+        .filter((p) => p.activo && !p.especieAunapId)
+        .map((p) => [p.productoId, sugerenciasAunap(p.nombreCientifico, vigentes, 1)[0]] as const)
+        .filter(([, e]) => e !== undefined),
+    );
+  }, [productos, especies]);
+
   const productosFiltrados = useMemo(
     () =>
       productos.filter(
         (p) =>
           p.activo &&
-          (filtro === "todos" || (filtro === "sin") === !p.especieAunapId) &&
+          (filtro === "todos" ||
+            (filtro === "sugerida"
+              ? sugerida.has(p.productoId)
+              : (filtro === "sin") === !p.especieAunapId)) &&
           coincide(
             {
               id: p.productoId,
@@ -74,7 +88,7 @@ export function AunapCliente({
             busqueda,
           ),
       ),
-    [productos, filtro, busqueda],
+    [productos, filtro, busqueda, sugerida],
   );
   const especiesFiltradas = useMemo(
     () =>
@@ -145,7 +159,8 @@ export function AunapCliente({
         <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
         La proforma, el packing list de aduana y la custom invoice salen
         de las especies y cantidades reales del embarque, con este código.
-        Enlaza un producto solo con su misma especie (o su sinónimo taxonómico).
+        Enlaza un producto solo con su misma especie (o su sinónimo taxonómico)
+        o, si aún no está descrita (número L), con la entrada «sp.» de su género.
         Si la especie no está en la resolución, déjala sin código: no se puede
         declarar ni exportar.
       </p>
@@ -210,6 +225,7 @@ export function AunapCliente({
             onChange={(e) => setFiltro(e.target.value as typeof filtro)}
           >
             <option value="sin">Sin código AUNAP</option>
+            <option value="sugerida">Sin código, con sugerencia</option>
             <option value="con">Con código AUNAP</option>
             <option value="todos">Todos</option>
           </select>
@@ -261,10 +277,17 @@ export function AunapCliente({
                       <span className="italic">{p.aunapNombreCientifico}</span>
                     </>
                   ) : (
-                    <Etiqueta
-                      texto="Sin código"
-                      tono="advertencia"
-                    />
+                    <>
+                      <Etiqueta texto="Sin código" tono="advertencia" />
+                      {sugerida.get(p.productoId) ? (
+                        <span className="block text-xs text-texto-suave">
+                          Sugerida: {sugerida.get(p.productoId)!.codigo}{" "}
+                          <span className="italic">
+                            {sugerida.get(p.productoId)!.nombreCientifico}
+                          </span>
+                        </span>
+                      ) : null}
+                    </>
                   )}
                 </td>
                 <td className="px-3 py-2 text-right">
@@ -351,7 +374,7 @@ export function AunapCliente({
         ancho="max-w-xl"
       >
         {editando ? (
-          <FormEnlace
+          <FormEnlaceAunap
             key={editando.productoId}
             producto={editando}
             especies={especies.filter((e) => e.activo)}
@@ -370,56 +393,5 @@ export function AunapCliente({
         ) : null}
       </Dialogo>
     </div>
-  );
-}
-
-function FormEnlace({
-  producto,
-  especies,
-  pendiente,
-  onGuardar,
-}: {
-  producto: ProductoAunap;
-  especies: EspecieAunap[];
-  pendiente: boolean;
-  onGuardar: (especieId: string | null) => void;
-}) {
-  const [especieId, setEspecieId] = useState(producto.especieAunapId ?? "");
-  return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onGuardar(especieId || null);
-      }}
-    >
-      <p className="text-sm text-texto">
-        <span className="font-medium">{producto.productoCodigo}</span>{" "}
-        <span className="italic">{producto.nombreCientifico}</span>
-        {producto.nombreComun ? (
-          <span className="text-texto-suave"> · {producto.nombreComun}</span>
-        ) : null}
-      </p>
-      <Campo
-        label="Especie de la resolución"
-        htmlFor="especie-aunap"
-        hint="Solo la misma especie o su sinónimo taxonómico. Vacío = sin código (no exportable)."
-      >
-        <SelectorBuscable
-          id="especie-aunap"
-          opciones={especies.map((e) => ({
-            id: e.id,
-            nombre: e.nombreCientifico,
-            detalle: `${e.codigo} · ${e.nombreComun ?? ""}`,
-          }))}
-          valor={especieId}
-          onChange={setEspecieId}
-          placeholder="Nombre científico, común o código…"
-        />
-      </Campo>
-      <button type="submit" disabled={pendiente} className={botonPrimarioClass}>
-        Guardar
-      </button>
-    </form>
   );
 }

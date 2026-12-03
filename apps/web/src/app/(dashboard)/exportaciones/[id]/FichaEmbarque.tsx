@@ -110,6 +110,7 @@ export function FichaEmbarque({
   clienteExportacion,
   puedeGestionar,
   puedeEmpacar,
+  puedeConfigurar,
 }: {
   d: EmbarqueDetalle;
   cajas: TipoCaja[];
@@ -119,6 +120,8 @@ export function FichaEmbarque({
   clienteExportacion: ClienteExportacion;
   puedeGestionar: boolean;
   puedeEmpacar: boolean;
+  /** Enlazar productos con su código AUNAP (catálogo). */
+  puedeConfigurar: boolean;
 }) {
   const router = useRouter();
   const e = d.embarque;
@@ -343,7 +346,7 @@ export function FichaEmbarque({
         />
       ) : null}
       {paso === "aunap" ? (
-        <PasoAunap d={d} puedeGestionar={puedeGestionar} />
+        <PasoAunap d={d} puedeGestionar={puedeGestionar} puedeConfigurar={puedeConfigurar} />
       ) : null}
       {paso === "flete" ? (
         <PasoFlete

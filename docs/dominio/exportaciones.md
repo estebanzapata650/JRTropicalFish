@@ -128,10 +128,26 @@ Plantillas: Comercial leer + gestionar; Bodega leer + empacar; Operativo leer + 
   por ejemplo *Ariopsis seemanni* = *Sciades seemanni* (365). **Nunca se enlaza una especie con otra distinta.**
   Un producto sin código no se puede declarar ni exportar. Al guardar las especies de un embarque, el sistema
   avisa cuáles están en ese caso.
+- **Entradas genéricas «sp.»** (2026-12-03): la resolución trae códigos por género para especies sin describir
+  (336 *Panaque sp.*, 332 *Leporacanthicus sp.*, 475/476 *Crenicichla sp. 1/2*…). Un producto sin describir (sp., cf.,
+  número L) se puede enlazar con la de su género: al cliente se le factura «Panaque sp. L191» y a la AUNAP se declara
+  «Panaque sp. (336)», el mismo pez. **No vale para otra especie ya descrita del mismo género.** Donde hay «sp. 1, sp. 2…»,
+  la AUNAP confirma cuál corresponde. El sistema **sugiere** (`sugerenciasAunap` en `web/src/lib/exportaciones.ts`) solo la
+  misma especie, tolerando la terminación -i/-ii, o la «sp.» del género si el producto no está descrito; la persona
+  confirma. Filtro «Sin código, con sugerencia» en Exportaciones → AUNAP (40 productos al 2026-12-03).
 - **Paso «2 Trámites» del embarque**, en el orden del despacho:
   1. **Proforma.** La preinvoice es la cotización al cliente. Cuando la aprueba (embarque *confirmado*), se genera
      la proforma, con consecutivo propio `PRO-001` y fecha. Es la base de la VUCE y sale de las especies y
      cantidades reales del pedido. No se genera antes de confirmar (409), y su PDF exige que esté generada.
+     En pantalla se ve **lo que llevará la proforma** (código, nombres de la lista, cantidad, valor unitario promedio y
+     total por especie AUNAP; `ResumenAunap.Proforma`). Los productos sin código aparecen aparte, con «Asignar código»
+     (permiso `exportaciones:configurar`), que enlaza el producto del catálogo. Precios y cantidades no se editan aquí: se
+     reabre la preinvoice con el motivo, para que preinvoice, proforma y factura digan lo mismo.
+     **Excel de la proforma** (botón «Excel», `GET /embarques/{id}/aunap/proforma/excel`): la proforma es un documento
+     provisional para pedir la autorización en la VUCE. El valor real aún no se conoce: el DEX se hace después, con las
+     cantidades autorizadas en la VUCE y las divisas que envía el cliente, neto de los muertos que reporta. Por eso el Excel
+     lleva las especies (código y nombres de la lista) y las cantidades reales, y el **valor unitario en blanco** para que
+     lo diligencie la persona encargada. El total es una fórmula.
   2. **VUCE.** Todo despacho tiene una: n.º de trámite TM, fecha de solicitud, fecha de aprobación y cantidad
      aprobada por especie, con un botón para copiar lo pedido. La comparación por especie muestra pedido, aprobado y
      empacado. Estados: sin VUCE, no autorizada, excede o dentro.
