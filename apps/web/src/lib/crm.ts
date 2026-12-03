@@ -311,6 +311,8 @@ export type Dashboard = {
   embudo: { etapa: string; cantidad: number; montoUsd: number; montoCop: number }[];
   alertasDoa: Tracking[];
   tareasVencidas: Tarea[];
+  /** Ventas sin pagar del todo que bodega ya prepara o despachó, o con vuelo en los próximos 7 días. */
+  pagosPendientes: VentaPagoPendiente[];
 };
 
 export type ClienteRelacionados = {
@@ -342,7 +344,8 @@ export const ETIQUETAS_HISTORIAL_CRM: Record<string, string> = {
   Moneda: "Moneda",
   MontoEstimado: "Monto estimado",
   CajasEstimadas: "Cajas estimadas",
-  FechaPagoConfirmado: "Pago confirmado",
+  FechaPagoConfirmado: "Fecha de aprobación",
+  Pago: "Pago",
   MotivoPerdida: "Motivo de pérdida",
   NotasSeguimiento: "Notas de seguimiento",
   OrigenCanal: "Origen / canal",
@@ -459,4 +462,43 @@ export type ListadoDisponibilidad = {
   clienteId: string | null;
   clienteNombre: string | null;
   filas: DisponibilidadFila[];
+};
+
+/** Lo recibido de una venta frente a su total (los abonos calculan el estado de pago). */
+export type PagoVentaResumen = {
+  ventaId: string;
+  ventaCodigo: string;
+  moneda: string;
+  total: number;
+  pagado: number;
+  estadoPago: string;
+  abonos: number;
+  saldo: number;
+};
+
+export type PagoVenta = {
+  id: string;
+  fecha: string;
+  monto: number;
+  trm: number | null;
+  referencia: string | null;
+  notas: string | null;
+  registradoPor: string | null;
+  creadoEn: string;
+};
+
+export type PagosVenta = { resumen: PagoVentaResumen; pagos: PagoVenta[] };
+
+export type VentaPagoPendiente = {
+  ventaId: string;
+  ventaCodigo: string;
+  clienteNombre: string;
+  comercialId: string;
+  moneda: string;
+  total: number;
+  pagado: number;
+  estadoPago: string;
+  fechaSalida: string | null;
+  pedidoEstado: string | null;
+  embarqueId: string | null;
 };

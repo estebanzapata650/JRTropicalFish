@@ -278,7 +278,9 @@ public sealed record PedidoClienteLineaFila(
     public int Pendiente => Math.Max(0, Cantidad - Despachada);
 }
 
-public sealed record PedidoClienteDetalle(PedidoClienteFila Pedido, IReadOnlyList<PedidoClienteLineaFila> Lineas);
+/// <param name="Pago">Lo pagado de la venta del pedido: bodega ve el aviso de pago pendiente al despachar (no bloquea).</param>
+public sealed record PedidoClienteDetalle(
+    PedidoClienteFila Pedido, IReadOnlyList<PedidoClienteLineaFila> Lineas, JRTropicalFish.Application.Crm.PagoVentaResumen? Pago = null);
 
 /// <param name="Id">De la línea existente al editar; nulo para una nueva.</param>
 public sealed record LineaPedidoCliente(Guid? Id, Guid ProductoId, int Cantidad, decimal? PrecioUnitario, string? Observacion);

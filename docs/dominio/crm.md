@@ -49,9 +49,10 @@ Etapas: `1. Prospección` → `2. Stocklist enviado` → `3. Pre-invoice` → `4
 
 `POST /crm/oportunidades/{id}/ganar` en **una transacción** (`sp_oportunidad_ganar`):
 
-1. La oportunidad pasa a Ganada con la **fecha de pago confirmado** (por defecto hoy).
+1. La oportunidad pasa a Ganada con la **fecha de aprobación** (por defecto hoy; columna `fecha_pago_confirmado`). Es la
+   fecha de pedido de la venta y con ella cuenta en la meta del mes.
 2. Se crea la **venta**, que hereda cliente, comercial, tipo, moneda, monto (→ total) y cajas. El
-   estado de pago queda en Anticipo por defecto y la preparación en `1. Pendiente picking`.
+   estado de pago queda **pendiente** (aprobar no es pagar) y la preparación en `1. Pendiente picking`.
 3. Si es **exportación**, se crea el **tracking** en fase `1. Cuarentena`, con cajas reales =
    cajas estimadas y FOB = monto (si está en USD).
 
@@ -68,6 +69,9 @@ aprueba, se arma la venta.
    - **Salidas**: PDF y Excel, en inglés para el exterior y en español para Colombia, y envío por correo con los dos
      adjuntos. Si se envía dentro de una oportunidad en prospección, esta pasa a **Stocklist**.
 2. **Cotización** (`/crm/cotizaciones`, consecutivo `COT-001`), siempre dentro de una oportunidad:
+   - **Oportunidad**: se elige una abierta o, si el cliente no tiene, **«Nueva oportunidad»** en el mismo diálogo (cliente,
+     tipo de venta, moneda y comercial): se crea en **Pre-invoice** con el monto de la cotización, solo si las especies son
+     válidas. Si el cliente ya tiene una abierta, se avisa para no duplicarla.
    - **Cómo se arma**: con las especies marcadas en Disponibilidad o a mano. El precio vacío toma el de la lista de la
      cotización (de la moneda de la oportunidad).
    - **Edición y versiones**: solo el **borrador** se edita. Una vez enviada, los cambios van en una **versión nueva**
@@ -115,6 +119,21 @@ la migración `FuncionesCotizaciones` y documentos en `DocumentosComerciales`.
 
 El servicio limpia lo que no aplica aunque llegue en la petición. Cliente, comercial y tipo no
 cambian después de crear la venta.
+
+### Pagos de la venta (2026-12-03)
+
+El cliente aprueba la preinvoice y muchas veces paga días después, antes del despacho. Por eso:
+
+- **Aprobar** pide fecha de aprobación, canal y **TRM de referencia** (la del día, para fijar el valor en pesos de la meta).
+  No pide estado ni fecha de pago.
+- **Pagos** (Ventas → botón de billetera; registrar con `ventas:gestionar`): cada abono con fecha, monto en la moneda de
+  la venta, TRM de ese día (obligatoria en USD) y referencia. No puede superar el saldo. Varios abonos = anticipo + saldo.
+- **Estado de pago calculado** (`sp_venta_pago_recalcular`): con abonos, pagado si lo recibido cubre el total (±0,01),
+  anticipo si hay algo, pendiente si no. Se recalcula al registrar o quitar un abono, al editar la venta y cuando la factura
+  cambia el total. Sin abonos la venta conserva el estado que traía (ventas importadas o de contado).
+- **Despachar sin pago avisa, no bloquea**: aviso en el embarque («Pago: pendiente…»), en el despacho del pedido de bodega y
+  en el dashboard («Despachos con pago pendiente»: bodega preparando o ya despachado, o vuelo en los próximos 7 días).
+- Todo abono, y su eliminación, queda en el historial de la venta.
 
 ### Eliminar una venta (2026-12-02)
 

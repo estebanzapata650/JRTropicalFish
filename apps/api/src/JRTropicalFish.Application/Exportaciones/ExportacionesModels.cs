@@ -205,7 +205,8 @@ public sealed record EmbarqueDetalle(
     string? ClienteEmail,
     string? ClienteWhatsapp,
     IReadOnlyList<EmbarqueAdicionFila> Adiciones,
-    PedidoDelEmbarque? Pedido);
+    PedidoDelEmbarque? Pedido,
+    JRTropicalFish.Application.Crm.PagoVentaResumen? Pago = null);
 
 /// <summary>El pedido de cliente del embarque visto desde exportaciones: cuánto despachó bodega (total y por especie).</summary>
 public sealed record PedidoDelEmbarque(

@@ -228,14 +228,18 @@ export function FormularioVenta({
               />
             </Campo>
           ) : null}
-          <Campo label="Estado de pago" htmlFor="estadoPago">
-            <SelectMapa
-              id="estadoPago"
-              valor={estadoPago}
-              onChange={setEstadoPago}
-              mapa={ESTADOS_PAGO}
-            />
-          </Campo>
+          {venta ? (
+            // Una venta existente cambia de estado de pago con sus abonos (botón «Pagos» de la lista).
+            <Campo label="Estado de pago" htmlFor="estadoPago" hint="Se actualiza al registrar los pagos (botón «Pagos» en la lista).">
+              <p id="estadoPago" className="flex h-11 items-center text-base text-texto">
+                {ESTADOS_PAGO[venta.estadoPago] ?? venta.estadoPago}
+              </p>
+            </Campo>
+          ) : (
+            <Campo label="Estado de pago" htmlFor="estadoPago" hint="Venta de contado (mostrador): puedes marcarla pagada aquí.">
+              <SelectMapa id="estadoPago" valor={estadoPago} onChange={setEstadoPago} mapa={ESTADOS_PAGO} />
+            </Campo>
+          )}
         </RejillaCampos>
       </Seccion>
 

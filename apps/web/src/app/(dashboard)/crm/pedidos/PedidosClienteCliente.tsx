@@ -924,6 +924,14 @@ function FormularioDespacho({
           }}
           className="flex flex-col gap-5"
         >
+          {detalle.pago && detalle.pago.estadoPago !== "pagado" ? (
+            // Aviso, no bloqueo: hay clientes de confianza que pagan después; gerencia decide.
+            <p role="status" className="rounded-md bg-advertencia-fondo px-3 py-2 text-sm text-advertencia-texto">
+              <strong>Pago {detalle.pago.estadoPago === "anticipo" ? "parcial" : "pendiente"}:</strong> el cliente ha pagado{" "}
+              {detalle.pago.moneda} {detalle.pago.pagado.toLocaleString("es-CO", { maximumFractionDigits: 2 })} de{" "}
+              {detalle.pago.total.toLocaleString("es-CO", { maximumFractionDigits: 2 })}. Confirma con gerencia antes de despachar.
+            </p>
+          ) : null}
           <p className="text-sm text-texto-suave">
             Solo aparece el stock sano y ubicado en acuario. Escribe cuántos
             salen de cada lote y acuario. <strong>Reservar</strong> aparta esos

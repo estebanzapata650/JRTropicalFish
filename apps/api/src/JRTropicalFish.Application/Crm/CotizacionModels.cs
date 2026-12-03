@@ -78,8 +78,18 @@ public sealed record ListadoDisponibilidad(
 /// <param name="Precio">Vacío = el de la lista de precios de la cotización.</param>
 public sealed record LineaCotizacionRequest(Guid ProductoId, int Cantidad, decimal? Precio, string? Nota);
 
+/// <param name="NuevaOportunidad">Al crear: si viene, se crea la oportunidad (en Pre-invoice) junto con la cotización y se
+/// ignora <paramref name="OportunidadId"/>.</param>
 public sealed record GuardarCotizacionRequest(
-    Guid OportunidadId, Guid? ListaPreciosId, DateOnly? ValidaHasta, string? Notas, IReadOnlyList<LineaCotizacionRequest>? Lineas);
+    Guid OportunidadId,
+    Guid? ListaPreciosId,
+    DateOnly? ValidaHasta,
+    string? Notas,
+    IReadOnlyList<LineaCotizacionRequest>? Lineas,
+    NuevaOportunidadRequest? NuevaOportunidad = null);
+
+/// <summary>Oportunidad que nace con la cotización: cliente, tipo de venta, moneda y (si quien cotiza asigna) el comercial.</summary>
+public sealed record NuevaOportunidadRequest(Guid ClienteId, string? TipoVenta, string? Moneda, Guid? ComercialId);
 
 /// <param name="Para">Correo del cliente; vacío = el de su ficha. <paramref name="EnviarCorreo"/> falso = solo se marca como enviada (WhatsApp…).</param>
 public sealed record EnviarCotizacionRequest(bool EnviarCorreo, string? Para, string? Mensaje);

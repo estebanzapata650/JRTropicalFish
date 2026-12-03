@@ -88,6 +88,19 @@ export async function guardarVentaAction(id: string | null, datos: Cuerpo) {
     : ejecutar("/api/v1/crm/ventas", "POST", datos, "No se pudo registrar la venta.");
 }
 
+/** Registra un abono del cliente; el estado de pago de la venta se recalcula. */
+export async function registrarPagoAction(ventaId: string, datos: Cuerpo) {
+  const r = await ejecutar(`/api/v1/crm/ventas/${ventaId}/pagos`, "POST", datos, "No se pudo registrar el pago.");
+  if (r.ok) for (const ruta of ["/inventario", "/exportaciones"]) revalidatePath(ruta, "layout");
+  return r;
+}
+
+export async function eliminarPagoAction(ventaId: string, pagoId: string) {
+  const r = await ejecutar(`/api/v1/crm/ventas/${ventaId}/pagos/${pagoId}`, "DELETE", undefined, "No se pudo quitar el pago.");
+  if (r.ok) for (const ruta of ["/inventario", "/exportaciones"]) revalidatePath(ruta, "layout");
+  return r;
+}
+
 /** Elimina la venta con su pedido y embarque (lo despachado vuelve a bodega). Pide motivo y contraseña. */
 export async function eliminarVentaAction(id: string, motivo: string, password: string) {
   const r = await ejecutar(`/api/v1/crm/ventas/${id}/eliminar`, "POST", { motivo, password }, "No se pudo eliminar la venta.");

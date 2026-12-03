@@ -278,3 +278,25 @@ public class CotizacionLinea
 
     public string? Nota { get; set; }
 }
+
+/// <summary>
+/// Abono del cliente a una venta: fecha, monto en la moneda de la venta y, si es USD, la TRM de ese día. El estado de pago de
+/// la venta se calcula con lo recibido frente al total (pendiente, anticipo, pagado).
+/// </summary>
+public class VentaPago : EntidadBase
+{
+    public Guid VentaId { get; set; }
+
+    public DateOnly Fecha { get; set; }
+
+    public decimal Monto { get; set; }
+
+    public decimal? Trm { get; set; }
+
+    /// <summary>Referencia bancaria, n.º de transferencia o similar.</summary>
+    public string? Referencia { get; set; }
+
+    public string? Notas { get; set; }
+
+    public string? RegistradoPor { get; set; }
+}

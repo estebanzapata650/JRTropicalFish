@@ -395,3 +395,30 @@ public class EliminacionVentaRepository(PostgresConnectionFactory conexiones) : 
         }
     }
 }
+
+public class PagoVentaRepository(PostgresConnectionFactory conexiones) : RepositorioCrm(conexiones), IPagoVentaRepository
+{
+    public Task<IReadOnlyList<PagoVentaFila>> ListarAsync(Guid ventaId, CancellationToken ct = default) =>
+        ListarAsync<PagoVentaFila>("SELECT * FROM fn_venta_pagos(@Id::uuid)", new { Id = ventaId }, ct);
+
+    public Task<PagoVentaResumen?> ResumenAsync(Guid ventaId, CancellationToken ct = default) =>
+        UnoAsync<PagoVentaResumen>("SELECT * FROM fn_venta_pago_resumen(@Id::uuid)", new { Id = ventaId }, ct);
+
+    public Task CrearAsync(VentaPago p, CancellationToken ct = default) =>
+        EjecutarAsync(
+            """
+            CALL sp_venta_pago_crear(@Id::uuid, @VentaId::uuid, @Fecha::date, @Monto::numeric, @Trm::numeric, @Referencia::text,
+                                     @Notas::text, @RegistradoPor::text, @CreadoEn::timestamptz)
+            """,
+            new { p.Id, p.VentaId, p.Fecha, p.Monto, p.Trm, p.Referencia, p.Notas, p.RegistradoPor, p.CreadoEn }, ct);
+
+    public Task EliminarAsync(Guid ventaId, Guid pagoId, CancellationToken ct = default) =>
+        EjecutarAsync("CALL sp_venta_pago_eliminar(@Id::uuid, @VentaId::uuid)", new { Id = pagoId, VentaId = ventaId }, ct);
+
+    public Task RecalcularAsync(Guid ventaId, CancellationToken ct = default) =>
+        EjecutarAsync("CALL sp_venta_pago_recalcular(@VentaId::uuid)", new { VentaId = ventaId }, ct);
+
+    public Task<IReadOnlyList<VentaPagoPendiente>> PendientesAsync(Guid? comercialId, DateOnly hasta, CancellationToken ct = default) =>
+        ListarAsync<VentaPagoPendiente>(
+            "SELECT * FROM fn_ventas_pago_pendiente(@ComercialId::uuid, @Hasta::date)", new { ComercialId = comercialId, Hasta = hasta }, ct);
+}

@@ -13,7 +13,7 @@ namespace JRTropicalFish.Tests.Crm;
 /// </summary>
 public sealed class CrmEnMemoria :
     IConsecutivoRepository, IComercialRepository, IClienteRepository, IOportunidadRepository, IVentaRepository,
-    ITrackingRepository, ITareaRepository, IAuditoriaRepository, IReloj, IUsuarioActual
+    ITrackingRepository, ITareaRepository, IAuditoriaRepository, IReloj, IUsuarioActual, IPagoVentaRepository
 {
     public DateTime Ahora { get; set; } = new(2026, 11, 20, 15, 0, 0, DateTimeKind.Utc);
 
@@ -64,7 +64,7 @@ public sealed class CrmEnMemoria :
 
     public OportunidadService OportunidadService() => new(this, this, this, this, this, Auditar());
 
-    public VentaService VentaService() => new(this, this, this, this, this, Auditar());
+    public VentaService VentaService() => new(this, this, this, this, this, this, Auditar());
 
     public TrackingService TrackingService() => new(this, this, Auditar());
 
@@ -359,4 +359,19 @@ public sealed class CrmEnMemoria :
         Tareas[id].EliminadoEn = fecha;
         return Task.CompletedTask;
     }
+
+    // --- Pagos: las pruebas del CRM no registran abonos ---
+    Task<IReadOnlyList<PagoVentaFila>> IPagoVentaRepository.ListarAsync(Guid ventaId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<PagoVentaFila>>([]);
+
+    Task<PagoVentaResumen?> IPagoVentaRepository.ResumenAsync(Guid ventaId, CancellationToken ct) => Task.FromResult<PagoVentaResumen?>(null);
+
+    Task IPagoVentaRepository.CrearAsync(VentaPago pago, CancellationToken ct) => Task.CompletedTask;
+
+    Task IPagoVentaRepository.EliminarAsync(Guid ventaId, Guid pagoId, CancellationToken ct) => Task.CompletedTask;
+
+    Task IPagoVentaRepository.RecalcularAsync(Guid ventaId, CancellationToken ct) => Task.CompletedTask;
+
+    Task<IReadOnlyList<VentaPagoPendiente>> IPagoVentaRepository.PendientesAsync(Guid? comercialId, DateOnly hasta, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<VentaPagoPendiente>>([]);
 }

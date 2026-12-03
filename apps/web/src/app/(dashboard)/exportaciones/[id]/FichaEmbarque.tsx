@@ -282,7 +282,7 @@ export function FichaEmbarque({
         />
       </section>
 
-      <EtapaEmbarque estado={e.estado} pedido={d.pedido} />
+      <EtapaEmbarque estado={e.estado} pedido={d.pedido} pago={d.pago} />
 
       <DialogoMotivo
         abierto={reabrir !== null}

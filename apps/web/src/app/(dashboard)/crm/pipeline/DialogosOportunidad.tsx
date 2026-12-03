@@ -4,7 +4,6 @@ import { useState } from "react";
 import { SelectorBuscable } from "@/components/SelectorBuscable";
 import { Campo, CampoAncho, RejillaCampos } from "@/components/campos";
 import {
-  ESTADOS_PAGO,
   ETAPAS,
   ETAPAS_ACTIVAS,
   ORIGENES_CANAL,
@@ -293,13 +292,13 @@ export function FormularioGanar({
   onCancelar: () => void;
 }) {
   const usd = oportunidad.moneda === "USD";
-  const [fechaPago, setFechaPago] = useState(hoy);
+  // Aprobar no es pagar: se registra la fecha de aprobación; los pagos se registran en la venta cuando llegan.
+  const [fechaAprobacion, setFechaAprobacion] = useState(hoy);
   const [origen, setOrigen] = useState(
     oportunidad.tipoVenta === "exportacion"
       ? "b2b_directo"
       : "whatsapp_directo",
   );
-  const [estadoPago, setEstadoPago] = useState("anticipo");
   const [trm, setTrm] = useState("");
   const valorCop = usd && trm ? oportunidad.montoEstimado * numero(trm) : null;
 
@@ -309,9 +308,8 @@ export function FormularioGanar({
         e.preventDefault();
         onGanar({
           etapaActual: oportunidad.etapa,
-          fechaPagoConfirmado: fechaPago,
+          fechaPagoConfirmado: fechaAprobacion,
           origenCanal: origen,
-          estadoPago,
           trm: usd ? numero(trm) || null : null,
         });
       }}
@@ -320,28 +318,21 @@ export function FormularioGanar({
       <div className="rounded-md bg-exito-fondo px-3 py-2 text-sm text-exito-texto">
         Se creará la venta de{" "}
         <strong>{dinero(oportunidad.montoEstimado, oportunidad.moneda)}</strong>{" "}
-        ({oportunidad.cajasEstimadas} cajas)
+        {oportunidad.cajasEstimadas > 0 ? ` (${oportunidad.cajasEstimadas} cajas)` : ""}
         {oportunidad.tipoVenta === "exportacion"
           ? " y su seguimiento de vuelo en fase Cuarentena."
-          : "."}
+          : "."}{" "}
+        Queda con pago <strong>pendiente</strong>: cuando el cliente pague, regístralo en Ventas → «Pagos».
       </div>
       <RejillaCampos>
-        <Campo label="Fecha de pago confirmado" htmlFor="fechaPago">
+        <Campo label="Fecha de aprobación" htmlFor="fechaAprobacion" hint="Cuándo aprobó el cliente. Con esta fecha cuenta en la meta del mes.">
           <input
-            id="fechaPago"
+            id="fechaAprobacion"
             type="date"
             max={hoy}
-            value={fechaPago}
-            onChange={(e) => setFechaPago(e.target.value)}
+            value={fechaAprobacion}
+            onChange={(e) => setFechaAprobacion(e.target.value)}
             className={inputClass}
-          />
-        </Campo>
-        <Campo label="Estado de pago" htmlFor="estadoPago">
-          <SelectMapa
-            id="estadoPago"
-            valor={estadoPago}
-            onChange={setEstadoPago}
-            mapa={ESTADOS_PAGO}
           />
         </Campo>
         <Campo label="Origen / canal" htmlFor="origen">
@@ -354,12 +345,12 @@ export function FormularioGanar({
         </Campo>
         {usd ? (
           <Campo
-            label="TRM del día (COP por USD)"
+            label="TRM de referencia (COP por USD)"
             htmlFor="trm"
             hint={
               valorCop
                 ? `Equivale a ${dinero(valorCop, "COP")}`
-                : "Fija el valor en pesos de la venta para la meta."
+                : "La del día de aprobación: fija el valor en pesos para la meta. La TRM real va con cada pago."
             }
           >
             <input

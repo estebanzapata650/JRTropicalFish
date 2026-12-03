@@ -167,6 +167,24 @@ public class VentasController(VentaService service, IUsuarioActual usuario) : Cr
     public async Task<IActionResult> Actualizar(Guid id, GuardarVentaRequest request, CancellationToken ct) =>
         (await service.ActualizarAsync(id, request, Alcance, ct)).ARespuesta();
 
+    /// <summary>Abonos del cliente y lo recibido frente al total.</summary>
+    [HttpGet("{id:guid}/pagos")]
+    [RequierePermiso(Permisos.CrmLeer)]
+    public async Task<IActionResult> Pagos(Guid id, [FromServices] PagoVentaService pagos, CancellationToken ct) =>
+        (await pagos.ListarAsync(id, Alcance, ct)).ARespuesta();
+
+    /// <summary>Registra un abono (fecha, monto, TRM del día si es USD); el estado de pago se recalcula.</summary>
+    [HttpPost("{id:guid}/pagos")]
+    [RequierePermiso(Permisos.VentasGestionar)]
+    public async Task<IActionResult> RegistrarPago(
+        Guid id, RegistrarPagoRequest request, [FromServices] PagoVentaService pagos, CancellationToken ct) =>
+        (await pagos.RegistrarAsync(id, request, Alcance, ct)).ARespuesta();
+
+    [HttpDelete("{id:guid}/pagos/{pagoId:guid}")]
+    [RequierePermiso(Permisos.VentasGestionar)]
+    public async Task<IActionResult> EliminarPago(Guid id, Guid pagoId, [FromServices] PagoVentaService pagos, CancellationToken ct) =>
+        (await pagos.EliminarAsync(id, pagoId, Alcance, ct)).ARespuesta();
+
     /// <summary>Qué se elimina con la venta (cotización, pedido, embarque, peces que vuelven a bodega) y si se puede.</summary>
     [HttpGet("{id:guid}/eliminacion")]
     [RequierePermiso(Permisos.VentasEliminar)]

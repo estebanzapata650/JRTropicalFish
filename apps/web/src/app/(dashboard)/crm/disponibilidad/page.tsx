@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { apiFetch } from "@/lib/api";
 import type { ListaPrecios } from "@/lib/catalogos";
-import type { Cliente, ListadoDisponibilidad, Oportunidad } from "@/lib/crm";
+import type { Cliente, Comercial, ListadoDisponibilidad, Oportunidad } from "@/lib/crm";
 import { PERMISOS } from "@/lib/permisos";
 import { exigirPermiso } from "@/lib/usuario-actual";
 import { DisponibilidadCliente } from "./DisponibilidadCliente";
@@ -20,11 +20,14 @@ export default async function DisponibilidadPage({ searchParams }: { searchParam
   const clienteId = uuid(sp.clienteId);
   const listaId = uuid(sp.listaId);
   const consulta = new URLSearchParams({ ...(clienteId ? { clienteId } : {}), ...(listaId ? { listaId } : {}) }).toString();
-  const [listado, listas, clientes, oportunidades] = await Promise.all([
+  const puedeVender = permisos.includes(PERMISOS.CRM_VENDER);
+  const puedeAsignar = permisos.includes(PERMISOS.CRM_VER_TODO) || !puedeVender;
+  const [listado, listas, clientes, oportunidades, comerciales] = await Promise.all([
     apiFetch<ListadoDisponibilidad>(`/api/v1/crm/disponibilidad${consulta ? `?${consulta}` : ""}`, { token }),
     permisos.includes(PERMISOS.PRECIOS_LEER) ? apiFetch<ListaPrecios[]>("/api/v1/catalogos/precios/listas", { token }) : Promise.resolve([]),
     permisos.includes(PERMISOS.CLIENTES_LEER) ? apiFetch<Cliente[]>("/api/v1/crm/clientes", { token }) : Promise.resolve([]),
     apiFetch<Oportunidad[]>("/api/v1/crm/oportunidades", { token }),
+    puedeVender ? apiFetch<Comercial[]>("/api/v1/crm/comerciales", { token }) : Promise.resolve([]),
   ]);
   return (
     <DisponibilidadCliente
@@ -34,7 +37,8 @@ export default async function DisponibilidadPage({ searchParams }: { searchParam
       oportunidades={oportunidades
         .filter((o) => o.etapa !== "ganada" && o.etapa !== "perdida")
         .map((o) => ({ id: o.id, codigo: o.codigo, clienteId: o.clienteId, moneda: o.moneda, etapa: o.etapa }))}
-      puedeVender={permisos.includes(PERMISOS.CRM_VENDER)}
+      puedeVender={puedeVender}
+      asignacion={{ comerciales, puedeAsignar, comercialObligatorio: puedeAsignar && !puedeVender }}
     />
   );
 }

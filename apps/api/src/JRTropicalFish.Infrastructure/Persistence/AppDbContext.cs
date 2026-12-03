@@ -35,6 +35,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Cliente> Clientes => Set<Cliente>();
     public DbSet<Oportunidad> Oportunidades => Set<Oportunidad>();
     public DbSet<Venta> Ventas => Set<Venta>();
+    public DbSet<VentaPago> VentaPagos => Set<VentaPago>();
     public DbSet<TrackingVuelo> TrackingVuelos => Set<TrackingVuelo>();
     public DbSet<Tarea> Tareas => Set<Tarea>();
     public DbSet<MetaComercial> MetasComerciales => Set<MetaComercial>();
@@ -924,6 +925,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasIndex(e => new { e.Etapa, e.ComercialId });
             entity.HasOne<Cliente>().WithMany().HasForeignKey(e => e.ClienteId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Usuario>().WithMany().HasForeignKey(e => e.ComercialId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<VentaPago>(entity =>
+        {
+            entity.ToTable("venta_pagos", t => t.HasCheckConstraint("ck_venta_pagos_valores", "monto > 0 AND (trm IS NULL OR trm > 0)"));
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Monto).HasPrecision(14, 2);
+            entity.Property(e => e.Trm).HasPrecision(12, 2);
+            entity.Property(e => e.Referencia).HasMaxLength(100);
+            entity.Property(e => e.Notas).HasMaxLength(500);
+            entity.Property(e => e.RegistradoPor).HasMaxLength(200);
+            entity.HasIndex(e => new { e.VentaId, e.Fecha });
+            entity.HasOne<Venta>().WithMany().HasForeignKey(e => e.VentaId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Venta>(entity =>

@@ -16,6 +16,7 @@ namespace JRTropicalFish.Application.Inventario;
 public class PedidoClienteService(
     IPedidoClienteRepository pedidos,
     IVentaRepository ventas,
+    IPagoVentaRepository pagos,
     IClienteRepository clientes,
     IComercialRepository comerciales,
     IProductoRepository productos,
@@ -31,7 +32,9 @@ public class PedidoClienteService(
         pedidos.ListarAsync(alcance.FiltroComercial, ct);
 
     public async Task<Resultado<PedidoClienteDetalle>> ObtenerAsync(Guid id, AlcanceCrm alcance, CancellationToken ct = default) =>
-        await Visible(id, alcance, ct) is { } p ? new PedidoClienteDetalle(p, await pedidos.LineasAsync(id, ct)) : NoExiste();
+        await Visible(id, alcance, ct) is { } p
+            ? new PedidoClienteDetalle(p, await pedidos.LineasAsync(id, ct), p.VentaId is { } v ? await pagos.ResumenAsync(v, ct) : null)
+            : NoExiste();
 
     /// <summary>El pedido de una venta del CRM, si ya existe (para el botón de la pantalla de ventas).</summary>
     public async Task<PedidoClienteFila?> PorVentaAsync(Guid ventaId, AlcanceCrm alcance, CancellationToken ct = default) =>

@@ -343,6 +343,8 @@ export type EmbarqueDetalle = {
   adiciones: AdicionEmbarque[];
   /** Pedido de cliente del embarque con lo que despachó bodega (null si la venta aún no tiene pedido). */
   pedido: PedidoDelEmbarque | null;
+  /** Lo pagado de la venta frente a su total (aprobar no es pagar). */
+  pago: import("./crm").PagoVentaResumen | null;
 };
 
 // --- AUNAP ---

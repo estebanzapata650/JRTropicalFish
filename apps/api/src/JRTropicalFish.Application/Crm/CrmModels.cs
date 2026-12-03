@@ -372,4 +372,5 @@ public sealed record DashboardCrm(
     IReadOnlyList<AvanceComercial> Comerciales,
     IReadOnlyList<EmbudoFila> Embudo,
     IReadOnlyList<TrackingFila> AlertasDoa,
-    IReadOnlyList<TareaFila> TareasVencidas);
+    IReadOnlyList<TareaFila> TareasVencidas,
+    IReadOnlyList<VentaPagoPendiente> PagosPendientes);

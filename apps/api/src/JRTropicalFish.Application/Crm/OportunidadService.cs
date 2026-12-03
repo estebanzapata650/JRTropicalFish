@@ -187,11 +187,12 @@ public class OportunidadService(
         }
 
         var fechaPago = r.FechaPagoConfirmado ?? reloj.Hoy;
-        var estadoPago = r.EstadoPago ?? EstadosPago.Anticipo;
+        // Aprobar no es recibir el dinero: la venta nace pendiente y los abonos se registran cuando llegan.
+        var estadoPago = r.EstadoPago ?? EstadosPago.Pendiente;
         var trm = o.Moneda == Monedas.Usd ? r.Trm : null;
         var error = Primero(
             ReglasPipeline.ValidarGanar(o.Etapa),
-            fechaPago > reloj.Hoy ? Error.Validacion("La fecha de pago confirmado no puede ser futura.") : null,
+            fechaPago > reloj.Hoy ? Error.Validacion("La fecha de aprobación no puede ser futura.") : null,
             EnLista(r.OrigenCanal, OrigenesCanal.Todos, "Origen / canal"),
             EnLista(estadoPago, EstadosPago.Todos, "Estado de pago"),
             o.Moneda == Monedas.Usd ? ValidarTrm(trm) : null);

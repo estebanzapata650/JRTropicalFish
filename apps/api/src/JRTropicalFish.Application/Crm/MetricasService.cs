@@ -21,6 +21,7 @@ public class MetricasService(
     IMetricasRepository metricas,
     ITrackingRepository tracking,
     ITareaRepository tareas,
+    IPagoVentaRepository pagos,
     IReloj reloj,
     ServicioAuditoria auditoria)
 {
@@ -156,10 +157,11 @@ public class MetricasService(
                         && (t.NotaCreditoNo is null || (t.FechaDespachoVuelo is { } f && f >= mes && f <= hasta)))
             .ToList();
         var vencidas = (await tareas.ListarAsync(reloj.Hoy, alcance.FiltroComercial, null, ct)).Where(t => t.Vencida).ToList();
+        var sinPago = await pagos.PendientesAsync(alcance.FiltroComercial, reloj.Hoy.AddDays(PagoVentaService.DiasAviso), ct);
 
         return new DashboardCrm(
             mes, parametros, ventasCop, doaCop, fleteCop, calculo.VentaNeta, Porcentaje(ventasCop, parametros.MetaEmpresaCop),
-            calculo.Pool, resumen.Despachos, resumen.ClientesNuevos, avances, embudo, alertas, vencidas);
+            calculo.Pool, resumen.Despachos, resumen.ClientesNuevos, avances, embudo, alertas, vencidas, sinPago);
     }
 
     /// <summary>

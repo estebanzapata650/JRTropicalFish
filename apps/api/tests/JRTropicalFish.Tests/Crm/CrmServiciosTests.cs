@@ -60,7 +60,7 @@ public class OportunidadServiceTests
         Assert.Equal("VTA-801", venta.Codigo);
         Assert.Equal(4850m, venta.Total);
         Assert.Equal(4100m, venta.Trm);
-        Assert.Equal(EstadosPago.Anticipo, venta.EstadoPago);
+        Assert.Equal(EstadosPago.Pendiente, venta.EstadoPago); // aprobar no es pagar: los abonos llegan después
         Assert.Equal(mundo.Hoy, venta.FechaPedido);
         var tracking = mundo.Tracking[ganada.Valor.TrackingId!.Value];
         Assert.Equal(FasesTracking.Cuarentena, tracking.Fase);

@@ -17,6 +17,7 @@ namespace JRTropicalFish.Application.Crm;
 /// </summary>
 public class VentaService(
     IVentaRepository ventas,
+    IPagoVentaRepository pagos,
     IClienteRepository clientes,
     IComercialRepository comerciales,
     IConsecutivoRepository consecutivos,
@@ -104,8 +105,19 @@ public class VentaService(
             return error;
         }
 
+        // Con abonos registrados el estado de pago lo calculan los pagos, no el formulario.
+        var resumen = await pagos.ResumenAsync(id, ct);
+        if (resumen is { Abonos: > 0 })
+        {
+            venta.EstadoPago = existente.EstadoPago;
+        }
+
         venta.ActualizadoEn = reloj.AhoraUtc;
         await ventas.ActualizarAsync(venta, ct);
+        if (resumen is { Abonos: > 0 })
+        {
+            await pagos.RecalcularAsync(id, ct);
+        }
         await auditoria.CambiosAsync(
             Entidad, id,
             ComparadorAuditoria.Comparar(

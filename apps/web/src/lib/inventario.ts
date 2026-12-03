@@ -279,7 +279,12 @@ export type PedidoClienteLinea = {
   pendiente: number;
 };
 
-export type PedidoClienteDetalle = { pedido: PedidoCliente; lineas: PedidoClienteLinea[] };
+export type PedidoClienteDetalle = {
+  pedido: PedidoCliente;
+  lineas: PedidoClienteLinea[];
+  /** Lo pagado de la venta: aviso de pago pendiente al despachar (no bloquea). */
+  pago: import("./crm").PagoVentaResumen | null;
+};
 
 export type InventarioProducto = {
   productoId: string;

@@ -92,6 +92,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IOportunidadRepository, OportunidadRepository>();
         services.AddScoped<IVentaRepository, VentaRepository>();
         services.AddScoped<IEliminacionVentaRepository, EliminacionVentaRepository>();
+        services.AddScoped<IPagoVentaRepository, PagoVentaRepository>();
         services.AddScoped<ITrackingRepository, TrackingRepository>();
         services.AddScoped<ITareaRepository, TareaRepository>();
         services.AddScoped<IMetricasRepository, MetricasRepository>();
@@ -99,6 +100,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<OportunidadService>();
         services.AddScoped<VentaService>();
         services.AddScoped<EliminacionVentaService>();
+        services.AddScoped<PagoVentaService>();
         services.AddScoped<TrackingService>();
         services.AddScoped<TareaService>();
         services.AddScoped<MetricasService>();

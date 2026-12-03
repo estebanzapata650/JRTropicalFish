@@ -1508,6 +1508,66 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("JRTropicalFish.Domain.Crm.VentaPago", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("monto");
+
+                    b.Property<string>("Notas")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notas");
+
+                    b.Property<string>("Referencia")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("referencia");
+
+                    b.Property<string>("RegistradoPor")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("registrado_por");
+
+                    b.Property<decimal?>("Trm")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("trm");
+
+                    b.Property<Guid>("VentaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("venta_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_venta_pagos");
+
+                    b.HasIndex("VentaId", "Fecha")
+                        .HasDatabaseName("ix_venta_pagos_venta_id_fecha");
+
+                    b.ToTable("venta_pagos", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_venta_pagos_valores", "monto > 0 AND (trm IS NULL OR trm > 0)");
+                        });
+                });
+
             modelBuilder.Entity("JRTropicalFish.Domain.Exportaciones.CargoExportacion", b =>
                 {
                     b.Property<string>("Codigo")
@@ -5509,6 +5569,16 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasForeignKey("OportunidadId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_ventas_oportunidades_oportunidad_id");
+                });
+
+            modelBuilder.Entity("JRTropicalFish.Domain.Crm.VentaPago", b =>
+                {
+                    b.HasOne("JRTropicalFish.Domain.Crm.Venta", null)
+                        .WithMany()
+                        .HasForeignKey("VentaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_venta_pagos_ventas_venta_id");
                 });
 
             modelBuilder.Entity("JRTropicalFish.Domain.Exportaciones.CentroAcopioAunap", b =>

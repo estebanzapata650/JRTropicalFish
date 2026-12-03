@@ -26,6 +26,7 @@ public class EmbarqueService(
     ConfiguracionExportacionService servicioConfiguracion,
     AunapService aunap,
     IVentaRepository ventas,
+    IPagoVentaRepository pagos,
     IClienteRepository clientes,
     IPedidoClienteRepository pedidos,
     PedidoClienteService servicioPedidos,
@@ -743,7 +744,8 @@ public class EmbarqueService(
             cliente?.Email,
             cliente?.TelefonoWhatsapp,
             await embarques.AdicionesAsync(e.Id, ct),
-            await PedidoDelEmbarqueAsync(e, ct));
+            await PedidoDelEmbarqueAsync(e, ct),
+            await pagos.ResumenAsync(e.VentaId, ct));
     }
 
     private async Task<byte[]> GenerarAsync(EmbarqueFila e, string tipo, CancellationToken ct)

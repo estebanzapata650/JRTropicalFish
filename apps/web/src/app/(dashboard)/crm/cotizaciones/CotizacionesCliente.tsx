@@ -8,20 +8,39 @@ import { Dialogo } from "@/components/Dialogo";
 import { Campo, EncabezadoTabla, Etiqueta, TablaResponsive } from "@/components/campos";
 import { PageHeader } from "@/components/PageHeader";
 import { SelectorBuscable } from "@/components/SelectorBuscable";
-import { ESTADOS_COTIZACION, tonoCotizacion, type Cotizacion, type Oportunidad } from "@/lib/crm";
+import { ESTADOS_COTIZACION, tonoCotizacion, type Comercial, type Cotizacion, type Oportunidad } from "@/lib/crm";
 import { botonPrimarioClass, botonSecundarioClass, inputClass, selectClass } from "@/lib/estilos";
 import { dinero, fecha } from "@/lib/formato";
 import { guardarCotizacionAction } from "../actions";
+import {
+  CamposNuevaOportunidad,
+  NUEVA_OPORTUNIDAD_VACIA,
+  nuevaOportunidadApi,
+  nuevaOportunidadLista,
+  type DatosNuevaOportunidad,
+} from "./NuevaOportunidad";
+
+/** Oportunidad abierta elegible para cotizar. */
+export type OportunidadAbierta = { id: string; nombre: string; detalle: string; clienteId: string; codigo: string };
+
+/** Lo que necesita «Nueva cotización» para crear también la oportunidad. */
+export type DatosNueva = {
+  oportunidades: OportunidadAbierta[];
+  clientes: { id: string; nombre: string; detalle?: string }[];
+  comerciales: Comercial[];
+  puedeAsignar: boolean;
+  comercialObligatorio: boolean;
+};
 
 /** Lista de cotizaciones; «Nueva» la crea en una oportunidad y abre el editor. */
 export function CotizacionesCliente({
   cotizaciones,
-  oportunidades,
+  nuevaDatos,
   oportunidadFiltro,
   puedeVender,
 }: {
   cotizaciones: Cotizacion[];
-  oportunidades: { id: string; nombre: string; detalle: string }[];
+  nuevaDatos: DatosNueva;
   oportunidadFiltro: Oportunidad | null;
   puedeVender: boolean;
 }) {
@@ -129,41 +148,93 @@ export function CotizacionesCliente({
       </TablaResponsive>
 
       <Dialogo titulo="Nueva cotización" abierto={nueva} onCerrar={() => setNueva(false)}>
-        {nueva ? <FormNueva oportunidades={oportunidades} inicial={oportunidadFiltro?.id ?? ""} onCancelar={() => setNueva(false)} /> : null}
+        {nueva ? <FormNueva datos={nuevaDatos} inicial={oportunidadFiltro?.id ?? ""} onCancelar={() => setNueva(false)} /> : null}
       </Dialogo>
     </div>
   );
 }
 
-function FormNueva({ oportunidades, inicial, onCancelar }: { oportunidades: { id: string; nombre: string; detalle: string }[]; inicial: string; onCancelar: () => void }) {
+function FormNueva({ datos, inicial, onCancelar }: { datos: DatosNueva; inicial: string; onCancelar: () => void }) {
+  const { oportunidades } = datos;
   const router = useRouter();
   const [pendiente, iniciar] = useTransition();
+  // Sin oportunidades abiertas (o sin una preelegida) arranca en «Nueva oportunidad».
+  const [modo, setModo] = useState<"abierta" | "nueva">(oportunidades.length > 0 ? "abierta" : "nueva");
   const [oportunidad, setOportunidad] = useState(oportunidades.some((o) => o.id === inicial) ? inicial : "");
+  const [nueva, setNueva] = useState<DatosNuevaOportunidad>(NUEVA_OPORTUNIDAD_VACIA);
   const [error, setError] = useState<string | null>(null);
+  const lista = modo === "abierta" ? !!oportunidad : nuevaOportunidadLista(nueva, datos.comercialObligatorio);
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
+        if (!lista) return;
         iniciar(async () => {
-          const r = await guardarCotizacionAction(null, { oportunidadId: oportunidad, listaPreciosId: null, validaHasta: null, notas: null, lineas: [] });
+          const r = await guardarCotizacionAction(null, {
+            oportunidadId: modo === "abierta" ? oportunidad : "00000000-0000-0000-0000-000000000000",
+            nuevaOportunidad: modo === "nueva" ? nuevaOportunidadApi(nueva) : null,
+            listaPreciosId: null,
+            validaHasta: null,
+            notas: null,
+            lineas: [],
+          });
           if (r.error) setError(r.error);
           else router.push(`/crm/cotizaciones/${(r.datos as { id: string }).id}`);
         });
       }}
     >
-      <Campo label="Oportunidad" htmlFor="nueva-op" hint="Las especies se agregan en el editor (o desde Disponibilidad).">
-        <SelectorBuscable id="nueva-op" opciones={oportunidades} valor={oportunidad} onChange={setOportunidad} placeholder="Código o cliente…" />
-      </Campo>
+      <SelectorModo modo={modo} onChange={setModo} />
+      {modo === "abierta" ? (
+        oportunidades.length === 0 ? (
+          <p className="text-sm text-texto-suave">No hay oportunidades abiertas: usa «Nueva oportunidad».</p>
+        ) : (
+          <Campo label="Oportunidad" htmlFor="nueva-op" hint="Las especies se agregan en el editor (o desde Disponibilidad).">
+            <SelectorBuscable id="nueva-op" opciones={oportunidades} valor={oportunidad} onChange={setOportunidad} placeholder="Código o cliente…" />
+          </Campo>
+        )
+      ) : (
+        <CamposNuevaOportunidad
+          valor={nueva}
+          onChange={setNueva}
+          clientes={datos.clientes}
+          comerciales={datos.comerciales}
+          puedeAsignar={datos.puedeAsignar}
+          comercialObligatorio={datos.comercialObligatorio}
+          abiertas={oportunidades}
+        />
+      )}
       {error ? <p className="rounded-md bg-peligro/15 px-3 py-2 text-sm text-peligro">{error}</p> : null}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" onClick={onCancelar} className={botonSecundarioClass}>
           Cancelar
         </button>
-        <button type="submit" disabled={pendiente || !oportunidad} className={botonPrimarioClass}>
+        <button type="submit" disabled={pendiente || !lista} className={botonPrimarioClass}>
           {pendiente ? "Creando…" : "Crear"}
         </button>
       </div>
     </form>
+  );
+}
+
+/** «Oportunidad abierta» o «Nueva oportunidad» (cliente sin negocio abierto). */
+export function SelectorModo({ modo, onChange }: { modo: "abierta" | "nueva"; onChange: (m: "abierta" | "nueva") => void }) {
+  const boton = (m: "abierta" | "nueva", texto: string) => (
+    <button
+      type="button"
+      aria-pressed={modo === m}
+      onClick={() => onChange(m)}
+      className={`h-10 flex-1 rounded-md px-3 text-sm font-medium transition-colors ${
+        modo === m ? "bg-acento text-acento-texto" : "text-texto-suave hover:bg-acento-suave hover:text-texto"
+      }`}
+    >
+      {texto}
+    </button>
+  );
+  return (
+    <div role="group" aria-label="Para qué oportunidad" className="flex gap-1 rounded-lg border border-borde bg-superficie p-1">
+      {boton("abierta", "Oportunidad abierta")}
+      {boton("nueva", "Nueva oportunidad")}
+    </div>
   );
 }

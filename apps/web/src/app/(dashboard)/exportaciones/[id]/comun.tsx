@@ -276,7 +276,15 @@ const QUE_SIGUE: Record<string, string> = {
 };
 
 /** Franja «dónde voy»: las cuatro etapas del embarque con la actual resaltada y lo que hay que hacer. */
-export function EtapaEmbarque({ estado, pedido }: { estado: string; pedido: EmbarqueDetalle["pedido"] }) {
+export function EtapaEmbarque({
+  estado,
+  pedido,
+  pago,
+}: {
+  estado: string;
+  pedido: EmbarqueDetalle["pedido"];
+  pago: EmbarqueDetalle["pago"];
+}) {
   const bodegaTermino = pedido?.estado === "despachado" && estado === "confirmado";
   const actual = estado === "cerrado" ? ETAPAS.length : ETAPAS.findIndex((e) => e.estados.includes(estado));
   return (
@@ -315,6 +323,15 @@ export function EtapaEmbarque({ estado, pedido }: { estado: string; pedido: Emba
           {`(${(ESTADOS_PEDIDO_CLIENTE[pedido.estado] ?? pedido.estado).toLowerCase()}):`} {pedido.despachadas.toLocaleString("es-CO")} de{" "}
           {pedido.unidades.toLocaleString("es-CO")} peces despachados
           {pedido.unidades > 0 ? ` (${Math.round((pedido.despachadas * 100) / pedido.unidades)} %)` : ""}
+        </p>
+      ) : null}
+      {pago ? (
+        <p className={`text-sm ${pago.estadoPago === "pagado" ? "text-texto" : "rounded-md bg-advertencia-fondo px-3 py-2 text-advertencia-texto"}`}>
+          <span className="font-medium">Pago:</span> {pago.estadoPago === "pagado" ? "pagado" : pago.estadoPago === "anticipo" ? "anticipo" : "pendiente"}
+          {" · "}
+          {pago.moneda} {pago.pagado.toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} de{" "}
+          {pago.total.toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {pago.estadoPago !== "pagado" ? " recibidos. No bloquea el despacho: confirma con gerencia antes del vuelo y registra el pago en Ventas → «Pagos»." : ""}
         </p>
       ) : null}
       {bodegaTermino ? (

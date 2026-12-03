@@ -53,6 +53,11 @@ public class CotizacionService(
 
     public async Task<Resultado<Creado>> CrearAsync(GuardarCotizacionRequest r, AlcanceCrm alcance, CancellationToken ct = default)
     {
+        if (r.NuevaOportunidad is { } nueva)
+        {
+            return await CrearConOportunidadAsync(r, nueva, alcance, ct);
+        }
+
         var o = await oportunidades.ObtenerAsync(r.OportunidadId, alcance, ct);
         if (!o.Exitoso)
         {
@@ -64,7 +69,60 @@ public class CotizacionService(
             return Error.Conflicto("La oportunidad ya está cerrada (ganada o perdida): no se cotiza.");
         }
 
-        var lista = await ListaAsync(r.ListaPreciosId, o.Valor, ct);
+        return await CrearEnAsync(r, o.Valor, ct);
+    }
+
+    /// <summary>
+    /// Cotización a un cliente sin oportunidad abierta: valida la lista y las líneas con el cliente y la moneda, y solo entonces
+    /// crea la oportunidad (en Pre-invoice, con el monto de la cotización) y la cotización.
+    /// </summary>
+    private async Task<Resultado<Creado>> CrearConOportunidadAsync(
+        GuardarCotizacionRequest r, NuevaOportunidadRequest nueva, AlcanceCrm alcance, CancellationToken ct)
+    {
+        if (await clientes.ObtenerAsync(nueva.ClienteId, ct) is null)
+        {
+            return Error.Validacion("Elige un cliente existente.");
+        }
+
+        if (nueva.Moneda is not (Monedas.Usd or Monedas.Cop))
+        {
+            return Error.Validacion("Elige la moneda (USD o COP).");
+        }
+
+        if (Limpiar(r.Notas) is { Length: > 2000 })
+        {
+            return Error.Validacion("Las notas van hasta 2.000 caracteres.");
+        }
+
+        var lista = await ListaAsync(r.ListaPreciosId, nueva.ClienteId, nueva.Moneda, ct);
+        if (!lista.Exitoso)
+        {
+            return lista.Error!;
+        }
+
+        var lineas = await LineasAsync(r.Lineas, lista.Valor, ct);
+        if (!lineas.Exitoso)
+        {
+            return lineas.Error!;
+        }
+
+        var creada = await oportunidades.CrearAsync(
+            new GuardarOportunidadRequest(
+                nueva.ClienteId, nueva.TipoVenta, nueva.ComercialId, reloj.Hoy, EtapasPipeline.PreInvoice, nueva.Moneda,
+                lineas.Valor.Sum(l => l.Cantidad * l.Precio), 0, null),
+            alcance, ct);
+        if (!creada.Exitoso)
+        {
+            return creada.Error!;
+        }
+
+        var o = await oportunidades.ObtenerAsync(creada.Valor.Id, alcance, ct);
+        return o.Exitoso ? await CrearEnAsync(r, o.Valor, ct) : o.Error!;
+    }
+
+    private async Task<Resultado<Creado>> CrearEnAsync(GuardarCotizacionRequest r, OportunidadFila o, CancellationToken ct)
+    {
+        var lista = await ListaAsync(r.ListaPreciosId, o.ClienteId, o.Moneda, ct);
         if (!lista.Exitoso)
         {
             return lista.Error!;
@@ -85,11 +143,11 @@ public class CotizacionService(
         var cotizacion = new Cotizacion
         {
             Codigo = await consecutivos.SiguienteAsync(Prefijo, ct),
-            OportunidadId = o.Valor.Id,
-            Version = await cotizaciones.SiguienteVersionAsync(o.Valor.Id, ct),
+            OportunidadId = o.Id,
+            Version = await cotizaciones.SiguienteVersionAsync(o.Id, ct),
             Fecha = reloj.Hoy,
             ValidaHasta = r.ValidaHasta ?? reloj.Hoy.AddDays(DiasValidez),
-            Moneda = o.Valor.Moneda,
+            Moneda = o.Moneda,
             ListaPreciosId = lista.Valor?.Id,
             Estado = EstadosCotizacion.Borrador,
             Notas = notas,
@@ -100,7 +158,7 @@ public class CotizacionService(
         }
 
         await auditoria.CreacionAsync(Entidad, cotizacion.Id,
-            new { cotizacion.Codigo, Oportunidad = o.Valor.Codigo, cotizacion.Version, Especies = lineas.Valor.Count }, ct: ct);
+            new { cotizacion.Codigo, Oportunidad = o.Codigo, cotizacion.Version, Especies = lineas.Valor.Count }, ct: ct);
         return new Creado(cotizacion.Id, cotizacion.Codigo);
     }
 
@@ -118,7 +176,7 @@ public class CotizacionService(
         }
 
         var o = await oportunidades.ObtenerAsync(c.OportunidadId, alcance, ct);
-        var lista = await ListaAsync(r.ListaPreciosId, o.Valor, ct);
+        var lista = await ListaAsync(r.ListaPreciosId, o.Valor.ClienteId, o.Valor.Moneda, ct);
         if (!lista.Exitoso)
         {
             return lista.Error!;
@@ -423,21 +481,21 @@ public class CotizacionService(
     private static string DetectorNombre(string nombre) => Archivos.DetectorTipoArchivo.SanearNombre(nombre);
 
     /// <summary>La lista pedida o la del cliente; si no tiene, STANDARD (USD) o Mayorista nacional (COP) según la moneda.</summary>
-    private async Task<Resultado<ListaPreciosFila?>> ListaAsync(Guid? listaId, OportunidadFila o, CancellationToken ct)
+    private async Task<Resultado<ListaPreciosFila?>> ListaAsync(Guid? listaId, Guid clienteId, string moneda, CancellationToken ct)
     {
         var listas = await precios.ListarListasAsync(ct);
         if (listaId is { } id)
         {
             return listas.FirstOrDefault(l => l.Id == id) is { EsCosto: false, Activo: true } l
-                ? l.Moneda == o.Moneda
+                ? l.Moneda == moneda
                     ? Resultado<ListaPreciosFila?>.Ok(l)
-                    : Error.Validacion($"La lista {l.Nombre} está en {l.Moneda} y la oportunidad en {o.Moneda}.")
+                    : Error.Validacion($"La lista {l.Nombre} está en {l.Moneda} y la oportunidad en {moneda}.")
                 : Error.Validacion("La lista de precios no existe o no está activa.");
         }
 
-        var delCliente = (await configuracion.ClienteAsync(o.ClienteId, ct))?.ListaPreciosId;
-        var elegida = listas.FirstOrDefault(l => l.Id == delCliente && l.Moneda == o.Moneda && l.Activo)
-            ?? listas.FirstOrDefault(l => l.Activo && l.Codigo == (o.Moneda == Monedas.Usd ? "STANDARD" : "MAYORISTA_NACIONAL"));
+        var delCliente = (await configuracion.ClienteAsync(clienteId, ct))?.ListaPreciosId;
+        var elegida = listas.FirstOrDefault(l => l.Id == delCliente && l.Moneda == moneda && l.Activo)
+            ?? listas.FirstOrDefault(l => l.Activo && l.Codigo == (moneda == Monedas.Usd ? "STANDARD" : "MAYORISTA_NACIONAL"));
         return Resultado<ListaPreciosFila?>.Ok(elegida);
     }
 

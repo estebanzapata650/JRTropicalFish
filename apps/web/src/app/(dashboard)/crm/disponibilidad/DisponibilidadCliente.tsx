@@ -7,9 +7,20 @@ import { Dialogo } from "@/components/Dialogo";
 import { Campo, EncabezadoTabla, TablaResponsive } from "@/components/campos";
 import { PageHeader } from "@/components/PageHeader";
 import { SelectorBuscable, coincide } from "@/components/SelectorBuscable";
-import { ETAPAS, type ListadoDisponibilidad } from "@/lib/crm";
+import { ETAPAS, type Comercial, type ListadoDisponibilidad } from "@/lib/crm";
 import { botonPrimarioClass, botonSecundarioClass, casillaClass, inputClass, selectClass, textareaClass } from "@/lib/estilos";
 import { enviarDisponibilidadAction, guardarCotizacionAction } from "../actions";
+import { SelectorModo } from "../cotizaciones/CotizacionesCliente";
+import {
+  CamposNuevaOportunidad,
+  NUEVA_OPORTUNIDAD_VACIA,
+  nuevaOportunidadApi,
+  nuevaOportunidadLista,
+  type DatosNuevaOportunidad,
+} from "../cotizaciones/NuevaOportunidad";
+
+/** Para crear la oportunidad junto con la cotización. */
+type AsignacionComercial = { comerciales: Comercial[]; puedeAsignar: boolean; comercialObligatorio: boolean };
 
 type ClienteOpcion = { id: string; nombre: string; email: string | null };
 type OportunidadOpcion = { id: string; codigo: string; clienteId: string; moneda: string; etapa: string };
@@ -26,12 +37,14 @@ export function DisponibilidadCliente({
   clientes,
   oportunidades,
   puedeVender,
+  asignacion,
 }: {
   listado: ListadoDisponibilidad;
   listas: { id: string; nombre: string; moneda: string }[];
   clientes: ClienteOpcion[];
   oportunidades: OportunidadOpcion[];
   puedeVender: boolean;
+  asignacion: AsignacionComercial;
 }) {
   const router = useRouter();
   const [cargando, iniciar] = useTransition();
@@ -209,6 +222,8 @@ export function DisponibilidadCliente({
             listado={listado}
             marcadas={listado.filas.filter((f) => marcadas.has(f.productoId))}
             oportunidades={oportunidades.filter((o) => !listado.clienteId || o.clienteId === listado.clienteId)}
+            clientes={clientes}
+            asignacion={asignacion}
           />
         ) : null}
       </Dialogo>
@@ -291,17 +306,30 @@ function FormCotizar({
   listado,
   marcadas,
   oportunidades,
+  clientes,
+  asignacion,
 }: {
   listado: ListadoDisponibilidad;
   marcadas: ListadoDisponibilidad["filas"];
   oportunidades: OportunidadOpcion[];
+  clientes: ClienteOpcion[];
+  asignacion: AsignacionComercial;
 }) {
   const router = useRouter();
   const [pendiente, iniciar] = useTransition();
+  const [modo, setModo] = useState<"abierta" | "nueva">(oportunidades.length > 0 ? "abierta" : "nueva");
   const [oportunidad, setOportunidad] = useState(oportunidades.length === 1 ? oportunidades[0].id : "");
+  // La oportunidad nueva toma el cliente del listado y su moneda (USD = exportación).
+  const [nueva, setNueva] = useState<DatosNuevaOportunidad>({
+    ...NUEVA_OPORTUNIDAD_VACIA,
+    clienteId: listado.clienteId ?? "",
+    moneda: listado.moneda,
+    tipoVenta: listado.moneda === "USD" ? "exportacion" : "nacional",
+  });
   const [error, setError] = useState<string | null>(null);
-  const elegida = oportunidades.find((o) => o.id === oportunidad);
+  const elegida = modo === "abierta" ? oportunidades.find((o) => o.id === oportunidad) : { moneda: nueva.moneda };
   const listaOtraMoneda = elegida && elegida.moneda !== listado.moneda;
+  const lista = modo === "abierta" ? !!oportunidad : nuevaOportunidadLista(nueva, asignacion.comercialObligatorio);
   return (
     <form
       className="flex flex-col gap-4"
@@ -309,7 +337,8 @@ function FormCotizar({
         e.preventDefault();
         iniciar(async () => {
           const r = await guardarCotizacionAction(null, {
-            oportunidadId: oportunidad,
+            oportunidadId: modo === "abierta" ? oportunidad : "00000000-0000-0000-0000-000000000000",
+            nuevaOportunidad: modo === "nueva" ? nuevaOportunidadApi(nueva) : null,
             listaPreciosId: listaOtraMoneda ? null : listado.listaPreciosId,
             validaHasta: null,
             notas: null,
@@ -321,9 +350,21 @@ function FormCotizar({
         });
       }}
     >
-      {oportunidades.length === 0 ? (
-        <p className="rounded-md bg-advertencia-fondo px-3 py-2 text-sm text-advertencia-texto">
-          {listado.clienteId ? "Este cliente no tiene oportunidades abiertas: créala en el Pipeline." : "Elige un cliente arriba para ver sus oportunidades."}
+      <SelectorModo modo={modo} onChange={setModo} />
+      {modo === "nueva" ? (
+        <CamposNuevaOportunidad
+          valor={nueva}
+          onChange={setNueva}
+          clientes={clientes.map((c) => ({ id: c.id, nombre: c.nombre }))}
+          comerciales={asignacion.comerciales}
+          puedeAsignar={asignacion.puedeAsignar}
+          comercialObligatorio={asignacion.comercialObligatorio}
+          abiertas={oportunidades}
+          clienteFijo={!!listado.clienteId}
+        />
+      ) : oportunidades.length === 0 ? (
+        <p className="text-sm text-texto-suave">
+          {listado.clienteId ? "Este cliente no tiene oportunidades abiertas: usa «Nueva oportunidad»." : "No hay oportunidades abiertas: usa «Nueva oportunidad»."}
         </p>
       ) : (
         <Campo label="Oportunidad" htmlFor="cot-oportunidad">
@@ -342,7 +383,7 @@ function FormCotizar({
         {listaOtraMoneda ? ` de la moneda de la oportunidad (${elegida?.moneda})` : ` ${listado.listaNombre}`}. Ajusta cantidades y precios en la cotización.
       </p>
       {error ? <p className="rounded-md bg-peligro/15 px-3 py-2 text-sm text-peligro">{error}</p> : null}
-      <button type="submit" disabled={pendiente || !oportunidad} className={`${botonPrimarioClass} w-full sm:w-fit sm:self-end`}>
+      <button type="submit" disabled={pendiente || !lista} className={`${botonPrimarioClass} w-full sm:w-fit sm:self-end`}>
         {pendiente ? "Creando…" : "Crear cotización"}
       </button>
     </form>

@@ -138,3 +138,20 @@ public interface IEliminacionVentaRepository
     /// <returns>El mensaje de la base si no se pudo (factura emitida o la venta ya no existe); null si se eliminó.</returns>
     Task<string?> EliminarAsync(Guid ventaId, DateTime fecha, CancellationToken ct = default);
 }
+
+/// <summary>Abonos del cliente a una venta; el estado de pago lo recalculan los procedimientos.</summary>
+public interface IPagoVentaRepository
+{
+    Task<IReadOnlyList<PagoVentaFila>> ListarAsync(Guid ventaId, CancellationToken ct = default);
+
+    Task<PagoVentaResumen?> ResumenAsync(Guid ventaId, CancellationToken ct = default);
+
+    Task CrearAsync(VentaPago pago, CancellationToken ct = default);
+
+    Task EliminarAsync(Guid ventaId, Guid pagoId, CancellationToken ct = default);
+
+    /// <summary>Recalcula el estado de pago (si la venta tiene abonos) tras cambiar su total.</summary>
+    Task RecalcularAsync(Guid ventaId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<VentaPagoPendiente>> PendientesAsync(Guid? comercialId, DateOnly hasta, CancellationToken ct = default);
+}

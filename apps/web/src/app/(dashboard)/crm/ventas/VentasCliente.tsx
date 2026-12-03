@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { History, Plus, Search } from "lucide-react";
+import { History, Plus, Search, Wallet } from "lucide-react";
 import { Dialogo } from "@/components/Dialogo";
 import { HistorialRemoto } from "@/components/HistorialCambios";
 import { PageHeader } from "@/components/PageHeader";
@@ -23,6 +23,7 @@ import { guardarVentaAction } from "../actions";
 import type { ClienteOpcion } from "../pipeline/DialogosOportunidad";
 import { EliminarVenta } from "./EliminarVenta";
 import { FormularioVenta } from "./FormularioVenta";
+import { PagosVentaDialogo } from "./PagosVenta";
 
 type Pestana = "todas" | "exportacion" | "nacional";
 
@@ -63,6 +64,7 @@ export function VentasCliente({
   const [creando, setCreando] = useState(false);
   const [historialDe, setHistorialDe] = useState<Venta | null>(null);
   const [eliminando, setEliminando] = useState<Venta | null>(null);
+  const [pagosDe, setPagosDe] = useState<Venta | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
 
@@ -204,6 +206,7 @@ export function VentasCliente({
               </td>
               <td className="px-4 py-3">
                 <div className="flex justify-end">
+                  <BotonIcono accion="otra" icono={Wallet} etiqueta={`Pagos de ${v.codigo}`} onClick={() => setPagosDe(v)} />
                   <BotonIcono accion="otra" icono={History} etiqueta={`Historial de ${v.codigo}`} onClick={() => setHistorialDe(v)} />
                   {puedeGestionar ? <BotonIcono accion="editar" etiqueta={`Editar ${v.codigo}`} onClick={() => setEditando(v)} /> : null}
                   {puedeEliminar ? <BotonIcono accion="eliminar" etiqueta={`Eliminar ${v.codigo}`} onClick={() => setEliminando(v)} /> : null}
@@ -242,6 +245,7 @@ export function VentasCliente({
         {historialDe ? <HistorialRemoto ruta={`/api/crm/ventas/${historialDe.id}/historial`} etiquetas={ETIQUETAS_HISTORIAL_CRM} /> : null}
       </Dialogo>
       <EliminarVenta venta={eliminando} onCerrar={() => setEliminando(null)} />
+      <PagosVentaDialogo venta={pagosDe} puedeRegistrar={puedeGestionar} hoy={hoy} onCerrar={() => setPagosDe(null)} />
     </div>
   );
 }

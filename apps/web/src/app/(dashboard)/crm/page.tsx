@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, Clock } from "lucide-react";
+import { AlertTriangle, Clock, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { apiFetch } from "@/lib/api";
-import { ETAPAS, ORDEN_ETAPAS, type Dashboard } from "@/lib/crm";
-import { dinero, fecha, moneda, monedaCorta } from "@/lib/formato";
+import { ESTADOS_PAGO, ETAPAS, ORDEN_ETAPAS, type Dashboard, type VentaPagoPendiente } from "@/lib/crm";
+import { dinero, fecha, hoyNegocio, moneda, monedaCorta } from "@/lib/formato";
 import { PERMISOS } from "@/lib/permisos";
 import { exigirPermiso } from "@/lib/usuario-actual";
 import { BarraAvance, Kpi } from "./comun";
@@ -154,6 +154,8 @@ export default async function DashboardCrmPage({ searchParams }: { searchParams:
         </section>
       </div>
 
+      <PagosPendientes ventas={d.pagosPendientes} hoy={hoyNegocio()} />
+
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <section aria-labelledby="titulo-doa" className="flex flex-col gap-3 rounded-md border border-borde bg-superficie p-4">
           <h2 id="titulo-doa" className="flex items-center gap-2 text-base font-semibold text-texto">
@@ -211,5 +213,48 @@ export default async function DashboardCrmPage({ searchParams }: { searchParams:
         </section>
       </div>
     </div>
+  );
+}
+
+/** Dónde va el despacho de una venta sin pagar: en bodega, sale tal día o ya salió. */
+function cuando(v: VentaPagoPendiente, hoy: string) {
+  if (v.pedidoEstado === "despachado") return v.fechaSalida && v.fechaSalida <= hoy ? `salió el ${fecha(v.fechaSalida)}` : "despachado";
+  if (v.fechaSalida) return v.fechaSalida < hoy ? `vuelo del ${fecha(v.fechaSalida)}` : `sale el ${fecha(v.fechaSalida)}`;
+  return v.pedidoEstado === "en_preparacion" ? "en preparación en bodega" : "sin fecha de vuelo";
+}
+
+/**
+ * Ventas sin pagar del todo que bodega ya prepara o despachó, o con vuelo en los próximos 7 días. Es un aviso: el despacho
+ * no se bloquea (hay clientes de confianza que pagan después); gerencia decide.
+ */
+function PagosPendientes({ ventas, hoy }: { ventas: VentaPagoPendiente[]; hoy: string }) {
+  return (
+    <section aria-labelledby="titulo-pagos" className="flex flex-col gap-3 rounded-md border border-borde bg-superficie p-4">
+      <h2 id="titulo-pagos" className="flex items-center gap-2 text-base font-semibold text-texto">
+        <Wallet className="size-4 text-advertencia-texto" aria-hidden /> Despachos con pago pendiente
+        <span className="text-sm font-normal text-texto-suave">{ventas.length}</span>
+      </h2>
+      {ventas.length === 0 ? (
+        <p className="text-sm text-texto-suave">Todo lo que está por salir o ya salió está pagado.</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-borde">
+          {ventas.map((v) => (
+            <li key={v.ventaId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5">
+              <div className="min-w-0">
+                <Link href={`/crm/ventas?q=${v.ventaCodigo}`} className="block truncate text-sm font-medium text-texto hover:text-acento hover:underline">
+                  {v.clienteNombre}
+                </Link>
+                <p className="text-xs text-texto-suave">
+                  {v.ventaCodigo} · {cuando(v, hoy)} · {ESTADOS_PAGO[v.estadoPago] ?? v.estadoPago}
+                </p>
+              </div>
+              <span className="shrink-0 text-right text-sm tabular-nums text-texto">
+                {dinero(v.pagado, v.moneda)} <span className="text-texto-suave">de</span> {dinero(v.total, v.moneda)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
