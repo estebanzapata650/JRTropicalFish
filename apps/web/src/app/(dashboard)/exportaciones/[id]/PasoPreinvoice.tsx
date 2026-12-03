@@ -510,6 +510,17 @@ const nueva = (parcial: Partial<Linea> = {}): Linea => ({
   ...parcial,
 });
 
+/** Código AUNAP de la especie (el que va en la VUCE y la proforma). Sin código no se puede declarar: se avisa. */
+function CodigoAunap({ codigo }: { codigo: string | undefined }) {
+  return codigo ? (
+    <span className="block text-xs text-texto-suave">AUNAP {codigo}</span>
+  ) : (
+    <span className="block text-xs text-advertencia">
+      Sin código AUNAP (Exportaciones → AUNAP)
+    </span>
+  );
+}
+
 /** Especies pedidas en orden (el orden es el de la orden de cargue). Precio vacío = el de la lista. */
 function Especies({
   d,
@@ -567,6 +578,7 @@ function Especies({
                   {l.productoCodigo}
                 </span>
                 <span className="italic">{l.nombreCientifico}</span>
+                <CodigoAunap codigo={d.codigosAunap?.[l.productoId]} />
               </span>
               <span className="shrink-0 tabular-nums text-texto">
                 {l.cantidad.toLocaleString("es-CO")} × {usd(l.precio)}
@@ -606,6 +618,10 @@ function Especies({
                 onChange={(id) => cambiar(l.clave, { productoId: id })}
                 etiqueta={`Especie ${i + 1}`}
               />
+              {/* Solo de lo ya guardado: una especie recién elegida muestra su código al guardar. */}
+              {d.lineas.some((x) => x.productoId === l.productoId) ? (
+                <CodigoAunap codigo={d.codigosAunap?.[l.productoId]} />
+              ) : null}
             </CampoFila>
             <CampoFila etiqueta="Peces" cabecera={i === 0}>
               <input

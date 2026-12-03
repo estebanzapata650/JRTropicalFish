@@ -206,6 +206,11 @@ public class EmbarqueRepository(PostgresConnectionFactory conexiones) : Reposito
             "CALL sp_embarque_nota_credito(@Id::uuid, @FechaNota::date, @Fecha::timestamptz)",
             new { Id = id, FechaNota = fechaNota, Fecha = fecha }, ct);
 
+    public Task SincronizarTotalPreinvoiceAsync(Guid id, decimal total, DateTime fecha, CancellationToken ct = default) =>
+        EjecutarAsync(
+            "CALL sp_embarque_total_preinvoice(@Id::uuid, @Total::numeric, @Fecha::timestamptz)",
+            new { Id = id, Total = total, Fecha = fecha }, ct);
+
     public async Task SincronizarCrmAsync(
         Guid id, decimal total, int cajas, decimal fob, decimal flete, decimal doa, string? notaCredito, DateTime fecha,
         CancellationToken ct = default)

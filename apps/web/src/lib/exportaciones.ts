@@ -345,6 +345,8 @@ export type EmbarqueDetalle = {
   pedido: PedidoDelEmbarque | null;
   /** Lo pagado de la venta frente a su total (aprobar no es pagar). */
   pago: import("./crm").PagoVentaResumen | null;
+  /** Código AUNAP por producto (id → código) de las especies del embarque; falta la clave si el producto no lo tiene. */
+  codigosAunap: Record<string, string> | null;
 };
 
 // --- AUNAP ---

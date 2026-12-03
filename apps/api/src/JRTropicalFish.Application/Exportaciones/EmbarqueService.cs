@@ -208,11 +208,8 @@ public class EmbarqueService(
         await embarques.ActualizarAsync(actualizado, reloj.AhoraUtc, ct);
         var nuevo = await embarques.ObtenerAsync(id, ct);
         await auditoria.CambiosAsync(Entidad, id, ComparadorAuditoria.Comparar(Auditable(e), Auditable(nuevo!)), ct);
-        if (e.Estado is EstadosEmbarque.Facturado or EstadosEmbarque.Cerrado)
-        {
-            await SincronizarCrmAsync(nuevo!, ct);
-        }
-
+        // Facturado: la factura manda. Antes, con la preinvoice aprobada, los cargos o las cajas estimadas cambian su total.
+        await SincronizarCrmAsync(nuevo!, ct);
         return id;
     }
 
@@ -552,6 +549,7 @@ public class EmbarqueService(
         }
 
         await auditoria.CambiosAsync(Entidad, id, cambios, ct);
+        await SincronizarCrmAsync((await embarques.ObtenerAsync(id, ct))!, ct);
         return id;
     }
 
@@ -736,6 +734,14 @@ public class EmbarqueService(
         var empaque = await embarques.EmpaqueAsync(e.Id, ct);
         var tipos = await TiposCajaAsync(ct);
         var cliente = await clientes.ObtenerAsync(e.ClienteId, ct);
+        var adiciones = await embarques.AdicionesAsync(e.Id, ct);
+        var mapaAunap = await aunap.MapaAsync(ct);
+        var codigosAunap = lineas.Select(l => l.ProductoId)
+            .Concat(adiciones.Select(a => a.ProductoId))
+            .Concat(empaque.Select(f => f.ProductoId))
+            .Distinct()
+            .Where(p => mapaAunap.TryGetValue(p, out var m) && m.AunapCodigo is not null)
+            .ToDictionary(p => p, p => mapaAunap[p].AunapCodigo!);
         return new EmbarqueDetalle(
             e, tarifas, cargos, estimadas, reales, lineas, empaque,
             await embarques.DocumentosAsync(e.Id, ct),
@@ -743,9 +749,10 @@ public class EmbarqueService(
             ReglasEmbarque.Calcular(e, tarifas, cargos, estimadas, reales, lineas, empaque, tipos),
             cliente?.Email,
             cliente?.TelefonoWhatsapp,
-            await embarques.AdicionesAsync(e.Id, ct),
+            adiciones,
             await PedidoDelEmbarqueAsync(e, ct),
-            await pagos.ResumenAsync(e.VentaId, ct));
+            await pagos.ResumenAsync(e.VentaId, ct),
+            codigosAunap);
     }
 
     private async Task<byte[]> GenerarAsync(EmbarqueFila e, string tipo, CancellationToken ct)
@@ -813,6 +820,13 @@ public class EmbarqueService(
     {
         if (e.FacturaNumero is null)
         {
+            // Aprobada la preinvoice, lo que el cliente debe es su total (especies + flete + cargos), no solo las especies de
+            // la cotización. Así el saldo por cobrar y los abonos se miden contra el monto real hasta que salga la factura.
+            if (ReglasEmbarque.PreinvoiceAprobada(e.Estado))
+            {
+                await embarques.SincronizarTotalPreinvoiceAsync(e.Id, (await DetalleAsync(e, ct)).Calculos.Preinvoice.Total, reloj.AhoraUtc, ct);
+            }
+
             return;
         }
 

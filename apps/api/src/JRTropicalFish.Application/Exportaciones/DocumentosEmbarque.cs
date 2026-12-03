@@ -138,8 +138,13 @@ public static class DocumentosEmbarque
     private static InformeModelo OrdenCargue(DatosDocumento d)
     {
         var e = d.Detalle.Embarque;
+        // Código AUNAP de cada especie, como en la orden del Excel: así se sabe qué número va en la VUCE.
+        var aunap = d.Detalle.Lineas.ToDictionary(
+            l => l.ProductoCodigo,
+            l => d.Detalle.CodigosAunap?.GetValueOrDefault(l.ProductoId) ?? "—");
         var filas = d.Detalle.Calculos.OrdenCargue
-            .Select(o => Fila(o.Cajas, o.ProductoCodigo, o.Especie, o.Cantidad.ToString("N0", Espanol), o.Empaque ?? "", o.Nota ?? ""))
+            .Select(o => Fila(o.Cajas, o.ProductoCodigo, o.Especie, o.Cantidad.ToString("N0", Espanol), aunap.GetValueOrDefault(o.ProductoCodigo, "—"),
+                o.Empaque ?? "", o.Nota ?? ""))
             .ToList();
         var cajas = d.Detalle.Calculos.Preinvoice.CajasSugeridas;
         return new InformeModelo("Orden de cargue", $"{e.Codigo} · {e.ClienteNombre}", d.Empresa.RazonSocial, d.GeneradoPor, d.AhoraUtc,
@@ -150,9 +155,9 @@ public static class DocumentosEmbarque
                 new("Aerolínea", e.Aerolinea), new("AWB", e.Awb), new("Especies", filas.Count.ToString(Espanol)),
                 new("Cajas (aprox.)", Math.Ceiling(cajas).ToString(Espanol)),
             ]),
-            new SeccionTabla("", ["CAJA N°", "CÓDIGO", "ESPECIE", "CANTIDAD", "EMPAQUE", "NOTAS"], filas, [3, 3, 12, 3, 4, 6])
+            new SeccionTabla("", ["CAJA N°", "CÓDIGO", "ESPECIE", "CANTIDAD", "AUNAP", "EMPAQUE", "NOTAS"], filas, [3, 3, 11, 4, 3, 4, 5])
             {
-                Alineaciones = [C, I, I, D, C, I],
+                Alineaciones = [C, I, I, D, C, C, I],
                 Compacta = true,
             },
         ])

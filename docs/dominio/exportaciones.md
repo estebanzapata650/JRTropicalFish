@@ -39,6 +39,10 @@ El número sale de la ficha del cliente. Los importados del Excel vienen como `i
 (`66-089504912-0`): se toma el indicativo y el número sin ceros iniciales, y se ignora la extensión (`numeroWhatsapp`
 en `lib/crm.ts`). El diálogo muestra el número con el que se abrirá el chat.
 
+En la ficha, **Factura** y **Saldo** muestran «—» (pendiente del empaque) hasta que hay empaque real: antes solo sumarían
+los cargos. Las especies de la preinvoice muestran su **código AUNAP** (o «Sin código AUNAP»), y la orden de cargue en PDF
+lleva la columna AUNAP, como la orden del Excel, para saber qué número va en la VUCE.
+
 ## Cálculos (`Application/Exportaciones/ReglasEmbarque.cs`, mismas fórmulas del Excel)
 
 - **Preinvoice** = Σ cantidad × precio − descuento % + cajas × precio del tipo + heat packs (uno por piso de

@@ -130,6 +130,7 @@ export function FichaEmbarque({
   const [procesando, iniciar] = useTransition();
   const [reabrir, setReabrir] = useState<{ estado: string; texto: string } | null>(null);
   const editable = EDITABLES.includes(e.estado);
+  const sinEmpaque = d.empaque.length === 0 && !e.facturaNumero;
   const acciones = (ACCIONES_EMBARQUE[e.estado] ?? []).filter(
     (a) =>
       puedeGestionar ||
@@ -261,10 +262,17 @@ export function FichaEmbarque({
           valor={usd(d.calculos.preinvoice.total)}
           detalle={`${d.calculos.preinvoice.unidades.toLocaleString("es-CO")} peces pedidos`}
         />
+        {/* La factura sale del empaque real: sin empaque solo sumaría los cargos, un número que no significa nada aún. */}
         <Total
           titulo="Factura"
-          valor={usd(d.calculos.factura.total)}
-          detalle={e.facturaNumero ? `N° ${e.facturaNumero}` : "Borrador"}
+          valor={sinEmpaque ? "—" : usd(d.calculos.factura.total)}
+          detalle={
+            e.facturaNumero
+              ? `N° ${e.facturaNumero}`
+              : sinEmpaque
+                ? "Pendiente del empaque"
+                : "Borrador"
+          }
         />
         <Total
           titulo="Nota crédito"
@@ -273,11 +281,13 @@ export function FichaEmbarque({
         />
         <Total
           titulo="Saldo"
-          valor={usd(d.calculos.balance.saldo)}
+          valor={sinEmpaque ? "—" : usd(d.calculos.balance.saldo)}
           detalle={
-            d.calculos.balance.saldo >= 0
-              ? "A favor de JR"
-              : "A favor del cliente"
+            sinEmpaque
+              ? "Cuando haya factura"
+              : d.calculos.balance.saldo >= 0
+                ? "A favor de JR"
+                : "A favor del cliente"
           }
         />
       </section>

@@ -75,6 +75,9 @@ public interface IEmbarqueRepository
 
     Task RegistrarNotaCreditoAsync(Guid id, DateOnly fechaNota, DateTime fecha, CancellationToken ct = default);
 
+    /// <summary>Antes de la factura: la venta toma el total de la preinvoice aprobada (solo USD) y recalcula el estado de pago.</summary>
+    Task SincronizarTotalPreinvoiceAsync(Guid id, decimal total, DateTime fecha, CancellationToken ct = default);
+
     Task SincronizarCrmAsync(
         Guid id, decimal total, int cajas, decimal fob, decimal flete, decimal doa, string? notaCredito, DateTime fecha,
         CancellationToken ct = default);

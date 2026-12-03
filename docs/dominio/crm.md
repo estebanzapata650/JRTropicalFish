@@ -134,6 +134,10 @@ El cliente aprueba la preinvoice y muchas veces paga días después, antes del d
 - **Despachar sin pago avisa, no bloquea**: aviso en el embarque («Pago: pendiente…»), en el despacho del pedido de bodega y
   en el dashboard («Despachos con pago pendiente»: bodega preparando o ya despachado, o vuelo en los próximos 7 días).
 - Todo abono, y su eliminación, queda en el historial de la venta.
+- **Total contra el que se paga** (exportación, USD): al aprobar, la venta nace con el total de la cotización (solo especies);
+  en cuanto el embarque queda confirmado pasa al **total de la preinvoice** (especies + AWB estimado + cargos), que es lo que
+  el cliente paga, y se mantiene al día si cambian los cargos o las cajas (`sp_embarque_total_preinvoice`). Al emitir la
+  factura, el total pasa a ser el de la factura.
 
 ### Eliminar una venta (2026-12-02)
 
