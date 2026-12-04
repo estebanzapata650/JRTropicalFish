@@ -398,14 +398,23 @@ public sealed record EmbarqueCargueFila(
     int Orden,
     string? Caja,
     decimal? Cajas,
-    string? Empaque,
+    Guid? TipoBolsaId,
+    string? TipoBolsa,
     string? CantidadBolsa,
-    string? Acuarios,
     string? Nota,
     string? ActualizadoPor,
     DateTime ActualizadoEn);
 
-/// <summary>Una especie del pedido (preinvoice + adiciones) con lo que bodega escribió para cargarla.</summary>
+/// <summary>Tipo de bolsa del estándar de empaque de un producto del embarque (fn_cargue_bolsas_estandar).</summary>
+public sealed record BolsaEstandarFila(Guid ProductoId, Guid TipoBolsaId, string TipoBolsa);
+
+/// <summary>Lo reservado de una especie en un acuario para el pedido del embarque.</summary>
+public sealed record ReservaCargue(Guid ProductoId, string AcuarioCodigo, int Cantidad);
+
+/// <summary>
+/// Una especie del pedido (preinvoice + adiciones) con lo que bodega escribió para cargarla. Los acuarios salen de las
+/// reservas de despacho del pedido: no se escriben a mano.
+/// </summary>
 public sealed record FilaCargue(
     Guid ProductoId,
     string ProductoCodigo,
@@ -416,8 +425,10 @@ public sealed record FilaCargue(
     int CantidadAdicion,
     string? Caja,
     decimal? Cajas,
-    string? Empaque,
+    Guid? TipoBolsaId,
+    string? TipoBolsa,
     string? CantidadBolsa,
+    int Reservado,
     string? Acuarios,
     string? Nota)
 {
@@ -433,4 +444,53 @@ public sealed record OrdenCargue(IReadOnlyList<FilaCargue> Filas, string? Actual
 public sealed record GuardarOrdenCargueRequest(IReadOnlyList<LineaCargueRequest>? Filas);
 
 public sealed record LineaCargueRequest(
-    Guid ProductoId, string? Caja, decimal? Cajas, string? Empaque, string? CantidadBolsa, string? Acuarios, string? Nota);
+    Guid ProductoId, string? Caja, decimal? Cajas, Guid? TipoBolsaId, string? CantidadBolsa, string? Nota);
+
+// --- Disponibilidad para la orden de cargue: qué hay, en qué acuario y qué viene en camino ---
+
+/// <summary>
+/// Existencia de una especie del pedido en un lote y acuario (fn_cargue_disponibilidad). <c>AcuarioId</c> nulo = por
+/// ubicar. <c>Liberacion</c> no nula = acuario en tratamiento o en retiro: no se reserva.
+/// </summary>
+public sealed record AcuarioCargueFila(
+    Guid ProductoId,
+    Guid LineaId,
+    Guid LoteId,
+    string LoteCodigo,
+    Guid? AcuarioId,
+    string? AcuarioCodigo,
+    string Condicion,
+    int Cantidad,
+    int DiasEnBodega,
+    int ReservadoEste,
+    int ReservadoOtros,
+    DateOnly? Liberacion)
+{
+    /// <summary>Hasta cuánto puede reservar esta línea aquí: sano, en acuario sin tratamiento, menos lo reservado a otros.</summary>
+    public int Reservable =>
+        Condicion == "sano" && AcuarioId is not null && Liberacion is null ? Math.Max(0, Cantidad - ReservadoOtros) : 0;
+}
+
+/// <summary>Lo pendiente de llegar de una especie en pedidos a proveedor (fn_cargue_en_camino).</summary>
+public sealed record EnCaminoCargueFila(
+    Guid ProductoId, string PedidoCodigo, string ProveedorNombre, DateOnly? FechaEstimadaLlegada, string Estado, int Pendiente);
+
+/// <summary>Estado de una especie para la orden de cargue, con sus acuarios y lo que viene en camino.</summary>
+/// <param name="Libre">Sano en acuario sin tratamiento que nadie ha reservado.</param>
+/// <param name="NoDisponible">Enfermo o en acuario en tratamiento/retiro.</param>
+public sealed record DisponibilidadEspecieCargue(
+    Guid ProductoId,
+    Guid? LineaId,
+    int Cantidad,
+    int Reservado,
+    int Libre,
+    int PorUbicar,
+    int NoDisponible,
+    int EnCamino,
+    string Estado,
+    IReadOnlyList<AcuarioCargueFila> Acuarios,
+    IReadOnlyList<EnCaminoCargueFila> Pedidos);
+
+/// <param name="PuedeReservar">El pedido del cliente está confirmado o en preparación.</param>
+/// <param name="Motivo">Por qué no se puede reservar (sin pedido, pedido en otro estado).</param>
+public sealed record DisponibilidadCargue(bool PuedeReservar, string? Motivo, IReadOnlyList<DisponibilidadEspecieCargue> Especies);

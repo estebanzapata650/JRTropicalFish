@@ -575,14 +575,11 @@ public class EmbarqueCargue : EntidadBase
     /// <summary>Cajas que ocupa: 1, 0,5, 5.</summary>
     public decimal? Cajas { get; set; }
 
-    /// <summary>Bolsas × peces: "1 * 120", "4/4 * 125".</summary>
-    public string? Empaque { get; set; }
+    /// <summary>Empaque: un tipo de bolsa de la configuración de exportaciones (Export, 1/2, 1/4 Alta…).</summary>
+    public Guid? TipoBolsaId { get; set; }
 
     /// <summary>Peces por bolsa: "120 - 140".</summary>
     public string? CantidadBolsa { get; set; }
-
-    /// <summary>De qué acuarios se saca: "A-12, A-14".</summary>
-    public string? Acuarios { get; set; }
 
     public string? Nota { get; set; }
 

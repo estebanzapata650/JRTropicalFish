@@ -466,9 +466,9 @@ public class EmbarqueService(
     }
 
     /// <summary>
-    /// Orden de cargue armada a mano por bodega: caja, cajas, empaque, cantidad por bolsa, acuarios y notas de cada especie
-    /// del pedido (preinvoice + adiciones), en el orden en que se carga. Se puede cambiar con la preinvoice aprobada (no
-    /// toca precios ni cantidades) hasta facturar.
+    /// Orden de cargue armada a mano por bodega: caja, cajas, empaque (tipo de bolsa), cantidad por bolsa y notas de cada
+    /// especie del pedido (preinvoice + adiciones), en el orden en que se carga. Los acuarios salen de las reservas de
+    /// despacho. Se puede cambiar con la preinvoice aprobada (no toca precios ni cantidades) hasta facturar.
     /// </summary>
     public async Task<Resultado<OrdenCargue>> GuardarOrdenCargueAsync(
         Guid id, GuardarOrdenCargueRequest r, AlcanceCrm alcance, CancellationToken ct = default)
@@ -487,22 +487,23 @@ public class EmbarqueService(
         var adiciones = await embarques.AdicionesAsync(id, ct);
         var filas = r.Filas ?? [];
         var delPedido = lineas.Select(l => l.ProductoId).Concat(adiciones.Select(a => a.ProductoId)).ToHashSet();
-        if (ReglasEmbarque.ValidarOrdenCargue(filas, delPedido) is { } error)
+        var bolsas = (await configuracion.TiposBolsaAsync(ct)).Select(b => b.Id).ToHashSet();
+        if (ReglasEmbarque.ValidarOrdenCargue(filas, delPedido, bolsas) is { } error)
         {
             return Error.Validacion(error);
         }
 
-        var antes = await OrdenCargueAsync(id, lineas, adiciones, ct);
+        var antes = await OrdenCargueAsync(e, lineas, adiciones, ct);
         var entidades = filas.Select((f, i) => new EmbarqueCargue
         {
-            EmbarqueId = id, ProductoId = f.ProductoId, Orden = i + 1, Caja = Limpiar(f.Caja), Cajas = f.Cajas, Empaque = Limpiar(f.Empaque),
-            CantidadBolsa = Limpiar(f.CantidadBolsa), Acuarios = Limpiar(f.Acuarios), Nota = Limpiar(f.Nota),
+            EmbarqueId = id, ProductoId = f.ProductoId, Orden = i + 1, Caja = Limpiar(f.Caja), Cajas = f.Cajas, TipoBolsaId = f.TipoBolsaId,
+            CantidadBolsa = Limpiar(f.CantidadBolsa), Nota = Limpiar(f.Nota),
         }).ToList();
         await embarques.GuardarCargueAsync(id, entidades, usuario.Nombre, reloj.AhoraUtc, ct);
-        var despues = await OrdenCargueAsync(id, lineas, adiciones, ct);
+        var despues = await OrdenCargueAsync(e, lineas, adiciones, ct);
 
         var describir = (OrdenCargue o) => string.Join(" | ", o.Filas.Select(f =>
-            $"{f.ProductoCodigo}: caja {f.Caja ?? "—"}, {f.Cajas?.ToString("0.##", CultureInfo.InvariantCulture) ?? "—"} cajas, {f.Empaque ?? "—"}, {f.CantidadBolsa ?? "—"}/bolsa, {f.Acuarios ?? "—"}"
+            $"{f.ProductoCodigo}: caja {f.Caja ?? "—"}, {f.Cajas?.ToString("0.##", CultureInfo.InvariantCulture) ?? "—"} cajas, bolsa {f.TipoBolsa ?? "—"}, {f.CantidadBolsa ?? "—"}/bolsa"
             + (f.Nota is null ? "" : $", {f.Nota}")));
         var (textoAntes, textoDespues) = (describir(antes), describir(despues));
         if (textoAntes != textoDespues)
@@ -513,12 +514,45 @@ public class EmbarqueService(
         return despues;
     }
 
-    private async Task<OrdenCargue> OrdenCargueAsync(
-        Guid id, IReadOnlyList<EmbarqueLineaFila> lineas, IReadOnlyList<EmbarqueAdicionFila> adiciones, CancellationToken ct)
+    /// <summary>
+    /// Qué hay de cada especie de la orden de cargue: acuarios con lo sano libre, lo enfermo o en tratamiento, lo por ubicar,
+    /// lo reservado para este pedido y lo que viene de proveedores. Reservar se hace con las reservas de despacho (Sanidad),
+    /// que validan stock, tratamiento y cantidad del pedido.
+    /// </summary>
+    public async Task<Resultado<DisponibilidadCargue>> DisponibilidadCargueAsync(Guid id, AlcanceCrm alcance, CancellationToken ct = default)
     {
-        var guardadas = await embarques.CargueAsync(id, ct);
+        if (await Visible(id, alcance, ct) is not { } e)
+        {
+            return NoExiste();
+        }
+
+        var pedido = await PedidoDelEmbarqueAsync(e, ct);
+        var orden = await OrdenCargueAsync(e, await embarques.LineasAsync(id, ct), await embarques.AdicionesAsync(id, ct), ct);
+        if (pedido is null)
+        {
+            return new DisponibilidadCargue(false, "La venta aún no tiene pedido de cliente: no se puede reservar.",
+                ReglasEmbarque.DisponibilidadCargue(orden.Filas, [], []));
+        }
+
+        var acuarios = await embarques.DisponibilidadCargueAsync(pedido.Id, reloj.Hoy, ct);
+        var enCamino = await embarques.EnCaminoCargueAsync(pedido.Id, ct);
+        var puede = EstadosPedidoCliente.Activos.Contains(pedido.Estado);
+        return new DisponibilidadCargue(
+            puede,
+            puede ? null : $"El pedido {pedido.Codigo} está {pedido.Estado.Replace('_', ' ')}: solo se reserva confirmado o en preparación.",
+            ReglasEmbarque.DisponibilidadCargue(orden.Filas, acuarios, enCamino));
+    }
+
+    private async Task<OrdenCargue> OrdenCargueAsync(
+        EmbarqueFila e, IReadOnlyList<EmbarqueLineaFila> lineas, IReadOnlyList<EmbarqueAdicionFila> adiciones, CancellationToken ct)
+    {
+        var guardadas = await embarques.CargueAsync(e.Id, ct);
+        var pedidoId = e.PedidoClienteId ?? (await pedidos.PorVentaAsync(e.VentaId, ct))?.Id;
+        var reservas = pedidoId is { } p ? await embarques.ReservasCargueAsync(p, ct) : [];
+        var estandares = await embarques.BolsasEstandarAsync(e.Id, ct);
         var ultima = guardadas.MaxBy(g => g.ActualizadoEn);
-        return new OrdenCargue(ReglasEmbarque.OrdenCargueManual(lineas, adiciones, guardadas), ultima?.ActualizadoPor, ultima?.ActualizadoEn);
+        return new OrdenCargue(
+            ReglasEmbarque.OrdenCargueManual(lineas, adiciones, guardadas, reservas, estandares), ultima?.ActualizadoPor, ultima?.ActualizadoEn);
     }
 
     /// <summary>Muertos reportados por el cliente (DOA, ADD, FINAL) por fila del empaque. Actualiza la nota crédito y el tracking.</summary>
@@ -810,7 +844,7 @@ public class EmbarqueService(
             await PedidoDelEmbarqueAsync(e, ct),
             await pagos.ResumenAsync(e.VentaId, ct),
             codigosAunap,
-            await OrdenCargueAsync(e.Id, lineas, adiciones, ct));
+            await OrdenCargueAsync(e, lineas, adiciones, ct));
     }
 
     private async Task<byte[]> GenerarAsync(EmbarqueFila e, string tipo, CancellationToken ct)

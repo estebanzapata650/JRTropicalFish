@@ -162,6 +162,19 @@ public class EmbarquesController(EmbarqueService service, IUsuarioActual usuario
         return (await service.GuardarOrdenCargueAsync(id, request, Alcance, ct)).ARespuesta();
     }
 
+    /// <summary>Acuarios, reservas y lo que viene en camino de cada especie de la orden de cargue (también exige <c>inventario:leer</c>).</summary>
+    [HttpGet("{id:guid}/orden-cargue/disponibilidad")]
+    [RequierePermiso(Permisos.ExportacionesLeer)]
+    public async Task<IActionResult> DisponibilidadCargue(Guid id, CancellationToken ct)
+    {
+        if (!User.HasClaim(JwtClaimTypes.Permiso, Permisos.InventarioLeer))
+        {
+            return Forbid();
+        }
+
+        return (await service.DisponibilidadCargueAsync(id, Alcance, ct)).ARespuesta();
+    }
+
     [HttpPut("{id:guid}/doa")]
     [RequierePermiso(Permisos.ExportacionesGestionar)]
     public async Task<IActionResult> Doa(Guid id, GuardarDoaRequest request, CancellationToken ct) =>

@@ -112,6 +112,8 @@ export function FichaEmbarque({
   puedeGestionar,
   puedeEmpacar,
   puedeConfigurar,
+  verInventario,
+  puedeReservar,
 }: {
   d: EmbarqueDetalle;
   cajas: TipoCaja[];
@@ -123,6 +125,10 @@ export function FichaEmbarque({
   puedeEmpacar: boolean;
   /** Enlazar productos con su código AUNAP (catálogo). */
   puedeConfigurar: boolean;
+  /** inventario:leer: ve acuarios y estado en la orden de cargue. */
+  verInventario: boolean;
+  /** pedidos:despachar: reserva acuarios desde la orden de cargue. */
+  puedeReservar: boolean;
 }) {
   const router = useRouter();
   const e = d.embarque;
@@ -356,7 +362,13 @@ export function FichaEmbarque({
           puedeEnviar={puedeGestionar}
         />
       ) : null}
-      {paso === "cargue" ? <PasoOrdenCargue d={d} puede={editable && (puedeEmpacar || puedeGestionar)} /> : null}
+      {paso === "cargue" ? <PasoOrdenCargue
+          d={d}
+          puede={editable && (puedeEmpacar || puedeGestionar)}
+          bolsas={bolsas}
+          verInventario={verInventario}
+          puedeReservar={editable && puedeReservar}
+        /> : null}
       {paso === "empaque" ? (
         <Adiciones d={d} productos={productos} puede={puedeGestionar} />
       ) : null}

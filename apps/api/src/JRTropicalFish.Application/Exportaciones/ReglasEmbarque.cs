@@ -290,13 +290,16 @@ public static class ReglasEmbarque
 
     /// <summary>
     /// Orden de cargue: una fila por especie del pedido (preinvoice + adiciones, sumadas) con lo que bodega guardó. Lo
-    /// guardado va primero en su orden; lo que bodega aún no tocó sigue en el orden de la preinvoice, con el empaque y la
-    /// fracción de caja de la preinvoice como punto de partida. Lo guardado de una especie que ya no está en el pedido no sale.
+    /// guardado va primero en su orden; lo que bodega aún no tocó sigue en el orden de la preinvoice, con la fracción de caja
+    /// y la nota de la preinvoice y la bolsa del estándar de empaque como punto de partida. Los acuarios salen de las
+    /// reservas de despacho del pedido. Lo guardado de una especie que ya no está en el pedido no sale.
     /// </summary>
     public static IReadOnlyList<FilaCargue> OrdenCargueManual(
         IReadOnlyList<EmbarqueLineaFila> preinvoice,
         IReadOnlyList<EmbarqueAdicionFila> adiciones,
-        IReadOnlyList<EmbarqueCargueFila> guardadas)
+        IReadOnlyList<EmbarqueCargueFila> guardadas,
+        IReadOnlyList<ReservaCargue>? reservas = null,
+        IReadOnlyList<BolsaEstandarFila>? estandares = null)
     {
         var especies = new List<(Guid Id, string Codigo, string Especie, string Cientifico, string? Talla)>();
         var cantidades = new Dictionary<Guid, (int Preinvoice, int Adicion)>();
@@ -319,33 +322,93 @@ public static class ReglasEmbarque
         }
 
         var guardado = guardadas.ToDictionary(g => g.ProductoId);
+        var bolsa = (estandares ?? []).GroupBy(b => b.ProductoId).ToDictionary(g => g.Key, g => g.First());
+        var reservado = (reservas ?? []).GroupBy(r => r.ProductoId).ToDictionary(
+            g => g.Key,
+            g => (Total: g.Sum(r => r.Cantidad), Texto: string.Join(" · ", g.OrderBy(r => r.AcuarioCodigo, StringComparer.Ordinal)
+                .GroupBy(r => r.AcuarioCodigo).Select(a => $"{a.Key}: {a.Sum(r => r.Cantidad)}"))));
         return especies
             .Select((e, i) => (e, Posicion: guardado.TryGetValue(e.Id, out var g) ? g.Orden : int.MaxValue, Indice: i))
             .OrderBy(x => x.Posicion).ThenBy(x => x.Indice)
             .Select(x =>
             {
                 var (preinv, adicion) = cantidades[x.e.Id];
+                var (total, texto) = reservado.TryGetValue(x.e.Id, out var r) ? r : (0, null);
                 if (guardado.TryGetValue(x.e.Id, out var g))
                 {
                     return new FilaCargue(x.e.Id, x.e.Codigo, x.e.Especie, x.e.Cientifico, x.e.Talla, preinv, adicion,
-                        g.Caja, g.Cajas, g.Empaque, g.CantidadBolsa, g.Acuarios, g.Nota);
+                        g.Caja, g.Cajas, g.TipoBolsaId, g.TipoBolsa, g.CantidadBolsa, total, texto, g.Nota);
                 }
 
                 var linea = lineas.GetValueOrDefault(x.e.Id);
+                var estandar = bolsa.GetValueOrDefault(x.e.Id);
                 return new FilaCargue(x.e.Id, x.e.Codigo, x.e.Especie, x.e.Cientifico, x.e.Talla, preinv, adicion,
-                    null, linea is { FraccionCaja: > 0 } ? linea.FraccionCaja : null, linea?.Empaque, null, null, linea?.Nota);
+                    null, linea is { FraccionCaja: > 0 } ? linea.FraccionCaja : null, estandar?.TipoBolsaId, estandar?.TipoBolsa,
+                    null, total, texto, linea?.Nota);
             })
             .ToList();
     }
 
-    /// <summary>Lo que bodega manda: solo especies del pedido, sin repetir, textos cortos y cajas de 0 a 100.</summary>
-    public static string? ValidarOrdenCargue(IReadOnlyList<LineaCargueRequest> filas, IReadOnlySet<Guid> delPedido) =>
+    /// <summary>Lo que bodega manda: solo especies del pedido, sin repetir, bolsas existentes, textos cortos y cajas de 0 a 100.</summary>
+    public static string? ValidarOrdenCargue(
+        IReadOnlyList<LineaCargueRequest> filas, IReadOnlySet<Guid> delPedido, IReadOnlySet<Guid> tiposBolsa) =>
         filas.Any(f => !delPedido.Contains(f.ProductoId)) ? "Hay una especie que no está en el pedido ni en las adiciones."
         : filas.GroupBy(f => f.ProductoId).Any(g => g.Count() > 1) ? "Una especie aparece dos veces en la orden de cargue."
+        : filas.Any(f => f.TipoBolsaId is { } b && !tiposBolsa.Contains(b)) ? "El empaque elegido no existe o está inactivo."
         : filas.Any(f => f.Cajas is < 0 or > 100) ? "Las cajas de una especie van de 0 a 100."
         : filas.Any(f => f.Caja?.Trim().Length > 30) ? "La caja va hasta 30 caracteres (ej. «4 - 7»)."
-        : filas.Any(f => f.Empaque?.Trim().Length > 50 || f.CantidadBolsa?.Trim().Length > 50) ? "El empaque y la cantidad por bolsa van hasta 50 caracteres."
-        : filas.Any(f => f.Acuarios?.Trim().Length > 200) ? "Los acuarios van hasta 200 caracteres."
+        : filas.Any(f => f.CantidadBolsa?.Trim().Length > 50) ? "Los peces por bolsa van hasta 50 caracteres."
         : filas.Any(f => f.Nota?.Trim().Length > 300) ? "La nota va hasta 300 caracteres."
         : null;
+
+    /// <summary>
+    /// Estado de una especie para cargarla, en orden: reservada completa, reserva parcial, disponible (alcanza lo libre),
+    /// en camino (hay pedido a proveedor pendiente), disponible insuficiente, por ubicar, no disponible (enferma o en
+    /// tratamiento) y sin stock.
+    /// </summary>
+    public static string EstadoCargue(int cantidad, int reservado, int libre, int porUbicar, int noDisponible, int enCamino) =>
+        cantidad > 0 && reservado >= cantidad ? EstadosCargue.Reservado
+        : reservado > 0 ? EstadosCargue.Parcial
+        : libre >= cantidad && libre > 0 ? EstadosCargue.Disponible
+        : enCamino > 0 ? EstadosCargue.EnCamino
+        : libre > 0 ? EstadosCargue.Disponible
+        : porUbicar > 0 ? EstadosCargue.PorUbicar
+        : noDisponible > 0 ? EstadosCargue.NoDisponible
+        : EstadosCargue.SinStock;
+
+    /// <summary>
+    /// Disponibilidad de cada especie de la orden: sus acuarios (sano libre, enfermo, en tratamiento, por ubicar), lo
+    /// reservado para este pedido, lo que viene de proveedores y el estado resultante.
+    /// </summary>
+    public static IReadOnlyList<DisponibilidadEspecieCargue> DisponibilidadCargue(
+        IReadOnlyList<FilaCargue> filas, IReadOnlyList<AcuarioCargueFila> acuarios, IReadOnlyList<EnCaminoCargueFila> enCamino)
+    {
+        var porProducto = acuarios.GroupBy(a => a.ProductoId).ToDictionary(g => g.Key, g => g.ToList());
+        var pedidos = enCamino.GroupBy(p => p.ProductoId).ToDictionary(g => g.Key, g => g.ToList());
+        return filas.Select(f =>
+        {
+            var lista = porProducto.GetValueOrDefault(f.ProductoId) ?? [];
+            var llegando = pedidos.GetValueOrDefault(f.ProductoId) ?? [];
+            var reservado = lista.Sum(a => a.ReservadoEste);
+            var libre = lista.Sum(a => Math.Max(0, a.Reservable - a.ReservadoEste));
+            var porUbicar = lista.Where(a => a.AcuarioId is null && a.Condicion == "sano").Sum(a => a.Cantidad);
+            var noDisponible = lista.Where(a => a.Condicion != "sano" || (a.AcuarioId is not null && a.Liberacion is not null)).Sum(a => a.Cantidad);
+            var pendiente = llegando.Sum(p => p.Pendiente);
+            return new DisponibilidadEspecieCargue(
+                f.ProductoId, lista.FirstOrDefault()?.LineaId, f.Cantidad, reservado, libre, porUbicar, noDisponible, pendiente,
+                EstadoCargue(f.Cantidad, reservado, libre, porUbicar, noDisponible, pendiente), lista, llegando);
+        }).ToList();
+    }
+}
+
+/// <summary>Estado de una especie en la orden de cargue (qué tan lista está para cargarse).</summary>
+public static class EstadosCargue
+{
+    public const string Reservado = "reservado";
+    public const string Parcial = "parcial";
+    public const string Disponible = "disponible";
+    public const string EnCamino = "en_camino";
+    public const string PorUbicar = "por_ubicar";
+    public const string NoDisponible = "no_disponible";
+    public const string SinStock = "sin_stock";
 }

@@ -52,6 +52,18 @@ public interface IEmbarqueRepository
     /// <summary>Reemplaza la orden de cargue del embarque (las filas en su orden).</summary>
     Task GuardarCargueAsync(Guid id, IReadOnlyList<EmbarqueCargue> filas, string? usuario, DateTime fecha, CancellationToken ct = default);
 
+    /// <summary>Bolsa del estándar de empaque de cada producto del embarque (punto de partida del empaque en la orden).</summary>
+    Task<IReadOnlyList<BolsaEstandarFila>> BolsasEstandarAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Reservas de despacho de un pedido de cliente (acuario y cantidad por especie).</summary>
+    Task<IReadOnlyList<ReservaCargue>> ReservasCargueAsync(Guid pedidoId, CancellationToken ct = default);
+
+    /// <summary>Existencias de las especies de un pedido de cliente, por lote, acuario y condición, con lo reservado.</summary>
+    Task<IReadOnlyList<AcuarioCargueFila>> DisponibilidadCargueAsync(Guid pedidoId, DateOnly hoy, CancellationToken ct = default);
+
+    /// <summary>Lo pendiente de llegar en pedidos a proveedor de las especies de un pedido de cliente.</summary>
+    Task<IReadOnlyList<EnCaminoCargueFila>> EnCaminoCargueAsync(Guid pedidoId, CancellationToken ct = default);
+
     Task CrearAdicionAsync(EmbarqueAdicion a, DateTime fecha, CancellationToken ct = default);
 
     Task EliminarAdicionAsync(Guid embarqueId, Guid adicionId, CancellationToken ct = default);

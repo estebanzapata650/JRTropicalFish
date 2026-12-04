@@ -362,13 +362,72 @@ export type FilaCargue = {
   cantidad: number;
   caja: string | null;
   cajas: number | null;
-  empaque: string | null;
+  tipoBolsaId: string | null;
+  tipoBolsa: string | null;
   cantidadBolsa: string | null;
+  /** Lo reservado para el pedido (reservas de despacho). */
+  reservado: number;
+  /** Acuarios de las reservas: "A-12: 30 · A-14: 20". */
   acuarios: string | null;
   nota: string | null;
 };
 
 export type OrdenCargue = { filas: FilaCargue[]; actualizadoPor: string | null; actualizadoEn: string | null; totalCajas: number };
+
+/** Existencia de una especie del pedido en un lote y acuario (acuarioId nulo = por ubicar; liberacion = en tratamiento). */
+export type AcuarioCargue = {
+  productoId: string;
+  lineaId: string;
+  loteId: string;
+  loteCodigo: string;
+  acuarioId: string | null;
+  acuarioCodigo: string | null;
+  condicion: string;
+  cantidad: number;
+  diasEnBodega: number;
+  reservadoEste: number;
+  reservadoOtros: number;
+  liberacion: string | null;
+  /** Hasta cuánto puede reservar esta línea aquí. */
+  reservable: number;
+};
+
+export type EnCaminoCargue = {
+  productoId: string;
+  pedidoCodigo: string;
+  proveedorNombre: string;
+  fechaEstimadaLlegada: string | null;
+  estado: string;
+  pendiente: number;
+};
+
+export type EstadoCargue = "reservado" | "parcial" | "disponible" | "en_camino" | "por_ubicar" | "no_disponible" | "sin_stock";
+
+export type DisponibilidadEspecieCargue = {
+  productoId: string;
+  lineaId: string | null;
+  cantidad: number;
+  reservado: number;
+  libre: number;
+  porUbicar: number;
+  noDisponible: number;
+  enCamino: number;
+  estado: EstadoCargue;
+  acuarios: AcuarioCargue[];
+  pedidos: EnCaminoCargue[];
+};
+
+export type DisponibilidadCargue = { puedeReservar: boolean; motivo: string | null; especies: DisponibilidadEspecieCargue[] };
+
+export const ESTADOS_CARGUE: Record<EstadoCargue, string> = {
+  reservado: "Reservado",
+  parcial: "Reserva parcial",
+  disponible: "Disponible",
+  en_camino: "En camino",
+  por_ubicar: "Por ubicar",
+  no_disponible: "Enfermo o en tratamiento",
+  sin_stock: "Sin stock",
+};
 
 // --- AUNAP ---
 

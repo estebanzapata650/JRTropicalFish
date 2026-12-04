@@ -123,13 +123,25 @@ public class EmbarqueRepository(PostgresConnectionFactory conexiones) : Reposito
                 Id = id,
                 Filas = JsonSerializer.Serialize(filas.Select(f => new
                 {
-                    id = f.Id, producto_id = f.ProductoId, orden = f.Orden, caja = f.Caja, cajas = f.Cajas, empaque = f.Empaque,
-                    cantidad_bolsa = f.CantidadBolsa, acuarios = f.Acuarios, nota = f.Nota,
+                    id = f.Id, producto_id = f.ProductoId, orden = f.Orden, caja = f.Caja, cajas = f.Cajas, tipo_bolsa_id = f.TipoBolsaId,
+                    cantidad_bolsa = f.CantidadBolsa, nota = f.Nota,
                 })),
                 Usuario = usuario,
                 Fecha = fecha,
             },
             ct);
+
+    public Task<IReadOnlyList<BolsaEstandarFila>> BolsasEstandarAsync(Guid id, CancellationToken ct = default) =>
+        ListarAsync<BolsaEstandarFila>("SELECT * FROM fn_cargue_bolsas_estandar(@Id::uuid)", new { Id = id }, ct);
+
+    public Task<IReadOnlyList<ReservaCargue>> ReservasCargueAsync(Guid pedidoId, CancellationToken ct = default) =>
+        ListarAsync<ReservaCargue>("SELECT producto_id, acuario_codigo, cantidad FROM fn_reservas_pedido(@Id::uuid)", new { Id = pedidoId }, ct);
+
+    public Task<IReadOnlyList<AcuarioCargueFila>> DisponibilidadCargueAsync(Guid pedidoId, DateOnly hoy, CancellationToken ct = default) =>
+        ListarAsync<AcuarioCargueFila>("SELECT * FROM fn_cargue_disponibilidad(@Id::uuid, @Hoy::date)", new { Id = pedidoId, Hoy = hoy }, ct);
+
+    public Task<IReadOnlyList<EnCaminoCargueFila>> EnCaminoCargueAsync(Guid pedidoId, CancellationToken ct = default) =>
+        ListarAsync<EnCaminoCargueFila>("SELECT * FROM fn_cargue_en_camino(@Id::uuid)", new { Id = pedidoId }, ct);
 
     public Task CrearAdicionAsync(EmbarqueAdicion a, DateTime fecha, CancellationToken ct = default) =>
         EjecutarAsync(

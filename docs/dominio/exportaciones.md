@@ -21,7 +21,7 @@ hace el picking y el despacho de stock contra las mismas líneas (ver [`inventar
 |---|---|---|
 | 1 Pedido y preinvoice | Especies, cantidad, precio (vacío = lista), fracción de caja y empaque; despacho (vuelo, AWB, destino); cajas estimadas; certificados y cargos | **Preinvoice** (n.º año-día, como el Excel: `2026-240`), con anticipo y datos bancarios |
 | 2 Flete | Tarifas del embarque y desglose | **Estimated freight costs** |
-| 3 Orden de cargue | **La arma bodega a mano** (2026-12-03): el pedido con sus adiciones; por especie, caja n.º ("4 - 7"), cajas, empaque ("4 * 500"), cant/bolsa ("500 - 600"), acuarios y notas, en el orden de carga. Editable con la preinvoice aprobada hasta facturar (`exportaciones:empacar` o `gestionar`); no cambia precios ni cantidades; queda en el historial | **Orden de cargue** (español, horizontal, sin código AUNAP como el formato del Excel) |
+| 3 Orden de cargue | **La arma bodega a mano** (2026-12-03): el pedido con sus adiciones; por especie, su estado de inventario (reservado, parcial, disponible, en camino, por ubicar, enfermo o en tratamiento, sin stock), la **reserva de acuarios** desde ahí (2026-12-04), caja n.º ("4 - 7"), cajas, empaque (tipo de bolsa de Configuración), cant/bolsa ("500 - 600") y notas, en el orden de carga. Los acuarios salen de las reservas. Editable con la preinvoice aprobada hasta facturar (`exportaciones:empacar` o `gestionar`); no cambia precios ni cantidades; queda en el historial | **Orden de cargue** (español, horizontal, sin código AUNAP como el formato del Excel) |
 | 4 Empaque | Bodega registra caja por caja: especie, tipo de bolsa, bolsas × peces | **Packing list** |
 | 5 Factura | Cajas reales por tipo, valor real del AWB; **emitir** | **Invoice** (formato JRCH o V2 según el cliente) |
 | 6 DOA y nota crédito | Muertos que reporta el cliente por fila: DOA + ADD + FINAL | **Credit note** (`12187-01`) |
@@ -50,8 +50,18 @@ los cargos. Las especies de la preinvoice muestran su **código AUNAP** (o «Sin
   + JP fee); VSC = kg × tarifa con mínimo; DBC % sobre el cargo por peso; DF % sobre el due agent; + due agent
   + due carrier.
 - **Orden de cargue**: manual (`embarque_cargue`, `ReglasEmbarque.OrdenCargueManual`). Lo que bodega no ha tocado parte
-  del empaque y la fracción de caja de la preinvoice; lo guardado manda. El cálculo por fracciones (caja inicio =
-  ⌊anterior⌋ + 1, fin = ⌈acumulado⌉) queda solo como estimado de cajas de la preinvoice.
+  de la fracción de caja y la nota de la preinvoice y de la bolsa del estándar de empaque; lo guardado manda. El
+  **empaque** es un tipo de bolsa (`tipos_bolsa`, Exportaciones → Configuración): un tipo nuevo aparece en la lista. Los
+  **acuarios** no se escriben: salen de las reservas de despacho del pedido («A-12: 30 · A-14: 20») y así van al PDF.
+  - **Inventario a la vista** (`GET embarques/{id}/orden-cargue/disponibilidad`, `exportaciones:leer` + `inventario:leer`):
+    por especie, sus acuarios con lo sano libre (sano − reservado a otros pedidos), lo enfermo, lo de acuarios en
+    tratamiento o retiro (`fn_acuario_liberacion`), lo por ubicar y lo que viene en pedidos a proveedor pendientes
+    (`fn_cargue_disponibilidad`, `fn_cargue_en_camino`). `ReglasEmbarque.EstadoCargue` da el estado.
+  - **Reservar** usa las mismas reservas de despacho del picking (`PUT sanidad/reservas`, `pedidos:despachar`, pedido
+    confirmado o en preparación): validan stock libre (`JR002`), cantidad del pedido (`JR003`) y tratamiento (`JR004`),
+    cuentan para el ayuno antes del vuelo y el despacho las consume. No mueven stock.
+  - El cálculo por fracciones (caja inicio = ⌊anterior⌋ + 1, fin = ⌈acumulado⌉) queda solo como estimado de cajas de la
+    preinvoice.
 - **Factura**: por fila del empaque real (bolsas × peces × precio); descuento; cajas reales con heat packs;
   cargos; AWB real (o el estimado mientras no exista).
 - **Nota crédito**: (DOA + ADD + FINAL) × precio, agrupado por especie, menos el descuento.

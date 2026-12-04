@@ -146,7 +146,7 @@ public static class DocumentosEmbarque
             .Select(f => Fila(
                 f.Caja ?? "", f.ProductoCodigo, f.Especie,
                 f.CantidadAdicion > 0 ? $"{f.Cantidad.ToString("N0", Espanol)} (+{f.CantidadAdicion.ToString("N0", Espanol)} adic.)" : f.Cantidad.ToString("N0", Espanol),
-                f.Cajas is { } c ? c.ToString("0.##", Espanol) : "", f.Empaque ?? "", f.CantidadBolsa ?? "", f.Acuarios ?? "", f.Nota ?? ""))
+                f.Cajas is { } c ? c.ToString("0.##", Espanol) : "", f.TipoBolsa ?? "", f.CantidadBolsa ?? "", f.Acuarios ?? "", f.Nota ?? ""))
             .ToList();
         return new InformeModelo("Orden de cargue", $"{e.Codigo} · {e.ClienteNombre}", d.Empresa.RazonSocial, d.GeneradoPor, d.AhoraUtc,
         [
@@ -156,8 +156,8 @@ public static class DocumentosEmbarque
                 new("Aerolínea", e.Aerolinea), new("AWB", e.Awb), new("Especies", filas.Count.ToString(Espanol)),
                 new("Cajas", orden.TotalCajas > 0 ? orden.TotalCajas.ToString("0.##", Espanol) : "—"),
             ]),
-            new SeccionTabla("", ["CAJA N°", "CÓDIGO", "ESPECIE", "CANTIDAD", "CAJAS", "EMPAQUE", "CANT/BOLSA", "ACUARIOS", "NOTAS"], filas,
-                [6, 6, 20, 10, 5, 8, 8, 10, 14])
+            new SeccionTabla("", ["CAJA N°", "CÓDIGO", "ESPECIE", "CANTIDAD", "CAJAS", "EMPAQUE", "PECES POR BOLSA", "ACUARIOS", "NOTAS"], filas,
+                [6, 6, 18, 10, 5, 8, 10, 10, 14])
             {
                 Alineaciones = [C, I, I, D, C, C, C, I, I],
                 Compacta = true,

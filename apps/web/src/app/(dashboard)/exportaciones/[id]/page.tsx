@@ -43,6 +43,8 @@ export default async function EmbarquePage({ params }: { params: Promise<{ id: s
       puedeGestionar={gestionar}
       puedeEmpacar={empacar}
       puedeConfigurar={permisos.includes(PERMISOS.EXPORTACIONES_CONFIGURAR)}
+      verInventario={permisos.includes(PERMISOS.INVENTARIO_LEER)}
+      puedeReservar={permisos.includes(PERMISOS.PEDIDOS_DESPACHAR)}
     />
   );
 }
