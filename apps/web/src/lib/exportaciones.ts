@@ -311,6 +311,56 @@ export function empaqueDesdeDespacho(
   return filas;
 }
 
+/** Primera caja de lo que escribió bodega en la orden de cargue ("4 - 7" → "4"); null si no hay número. */
+export const primeraCaja = (caja: string | null) => caja?.match(/\d+/)?.[0] ?? null;
+
+/** Peces por bolsa de la orden de cargue: "25" → 25; un rango "500 - 600" → el mayor (600); texto → null. */
+export function pecesPorBolsaDeCargue(texto: string | null): number | null {
+  const numeros = (texto ?? "").match(/\d+/g)?.map(Number).filter((n) => n > 0) ?? [];
+  return numeros.length === 0 || numeros.length > 2 ? null : Math.max(...numeros);
+}
+
+/**
+ * Empaque propuesto desde la orden de cargue que armó bodega: por especie, en su orden, la primera caja, la bolsa elegida
+ * (o la por defecto) y los peces por bolsa (bolsas llenas + una con el resto; sin dato, todo en una bolsa). Lo de la
+ * preinvoice va con su precio y cada adición con el suyo. Bodega ajusta lo que haga falta antes de guardar.
+ */
+export function empaqueDesdeCargue(
+  cargue: FilaCargue[],
+  lineas: Pick<LineaEmbarque, "productoId" | "precio">[],
+  adiciones: Pick<AdicionEmbarque, "productoId" | "cantidad" | "precio">[],
+  bolsaPorDefecto: string,
+): (PropuestaEmpaque & { precio: number | null })[] {
+  const filas: (PropuestaEmpaque & { precio: number | null })[] = [];
+  let cajaAnterior = "1";
+  for (const f of cargue) {
+    const caja = primeraCaja(f.caja) ?? cajaAnterior;
+    cajaAnterior = caja;
+    const precioPreinvoice = lineas.find((l) => l.productoId === f.productoId)?.precio ?? null;
+    const tramos: { cantidad: number; precio: number | null }[] = [];
+    const sumar = (cantidad: number, precio: number | null) => {
+      if (cantidad <= 0) return;
+      const igual = tramos.find((t) => t.precio === precio);
+      if (igual) igual.cantidad += cantidad;
+      else tramos.push({ cantidad, precio });
+    };
+    sumar(f.cantidadPreinvoice, precioPreinvoice);
+    for (const a of adiciones.filter((x) => x.productoId === f.productoId)) sumar(a.cantidad, a.precio);
+
+    const porBolsa = pecesPorBolsaDeCargue(f.cantidadBolsa);
+    const base = { caja, productoId: f.productoId, tipoBolsaId: f.tipoBolsaId ?? bolsaPorDefecto };
+    for (const { cantidad, precio } of tramos) {
+      if (!porBolsa || porBolsa >= cantidad) {
+        filas.push({ ...base, bolsas: 1, peces: cantidad, precio });
+        continue;
+      }
+      filas.push({ ...base, bolsas: Math.floor(cantidad / porBolsa), peces: porBolsa, precio });
+      if (cantidad % porBolsa > 0) filas.push({ ...base, bolsas: 1, peces: cantidad % porBolsa, precio });
+    }
+  }
+  return filas;
+}
+
 /** Adición después de aprobada la preinvoice (va al pedido de cliente y, por el empaque, a la factura). */
 export type AdicionEmbarque = {
   id: string;

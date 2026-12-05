@@ -95,6 +95,9 @@ los cargos. Las especies de la preinvoice muestran su **código AUNAP** (o «Sin
     - La lista de embarques muestra «Bodega N/M».
     - «5 Empaque → **Desde lo despachado**» propone el empaque. Usa los peces por bolsa del estándar de empaque o del
       catálogo, más una bolsa con el resto, y la caja de la orden de cargue (`empaqueDesdeDespacho`).
+    - «5 Empaque → **Desde la orden de cargue**» propone el empaque con lo que bodega anotó en la orden: primera caja,
+      tipo de bolsa y peces por bolsa (un rango usa el mayor; bolsas llenas + una con el resto), con el precio de la
+      preinvoice y el de cada adición (`empaqueDesdeCargue`). El empaque sigue siendo manual: es solo la propuesta.
   - **Comparación**: «Frente a la preinvoice aprobada» (Empaque y Factura) muestra, por especie, la preinvoice, la
     adición, lo despachado y lo empacado. Marca «+N sin registrar», «Faltan N» o «El empaque no coincide con lo
     despachado».

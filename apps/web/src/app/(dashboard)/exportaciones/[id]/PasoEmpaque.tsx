@@ -9,7 +9,9 @@ import {
   cifra,
   type EmbarqueDetalle,
   type TipoBolsa,
+  empaqueDesdeCargue,
   empaqueDesdeDespacho,
+  primeraCaja,
   type EstandarEmpaque,
 } from "@/lib/exportaciones";
 import type { ProductoOpcion } from "@/lib/inventario";
@@ -54,7 +56,7 @@ const versionCosto = (d: EmbarqueDetalle) =>
 /**
  * Paso 4: empaque real caja por caja (lo llena bodega). Cada fila: caja, especie, tipo de bolsa, bolsas ×
  * peces por bolsa. De aquí salen la lista de empaque y la factura. «Desde la orden de cargue» propone las
- * filas a partir de las especies.
+ * filas con lo que bodega anotó en la orden (caja, bolsa, peces por bolsa) y los precios de la preinvoice y adiciones.
  */
 export function PasoEmpaque({
   d,
@@ -109,11 +111,7 @@ export function PasoEmpaque({
   // Propuesta desde lo que despachó bodega, con los peces por bolsa del estándar de empaque.
   const estandares = useDetalle<EstandarEmpaque[]>(puede && d.pedido?.despachadas ? "/api/exportaciones/empaque/estandares" : null);
   const desdeDespacho = () => {
-    const cajaDe = (productoId: string) => {
-      const linea = d.lineas.find((l) => l.productoId === productoId);
-      const o = linea ? d.calculos.ordenCargue.find((x) => x.orden === linea.orden) : null;
-      return o && o.cajas !== "—" ? o.cajas.split(" - ")[0] : null;
-    };
+    const cajaDe = (productoId: string) => primeraCaja(d.cargue?.filas.find((f) => f.productoId === productoId)?.caja ?? null);
     const propuesta = empaqueDesdeDespacho(
       (d.pedido?.porEspecie ?? []).map((x) => ({ productoId: x.productoId, cantidad: x.despachada })),
       estandares.datos ?? [],
@@ -130,20 +128,29 @@ export function PasoEmpaque({
     );
   };
 
-  // Propuesta desde la orden de cargue: una fila por especie en su primera caja, toda la cantidad en una bolsa Export.
-  const proponer = () =>
+  // Propuesta desde la orden de cargue que armó bodega: caja, bolsa y peces por bolsa de cada especie, con los precios
+  // de la preinvoice y de las adiciones. Solo propone: bodega ajusta y guarda.
+  const proponer = () => {
+    const propuesta = empaqueDesdeCargue(d.cargue?.filas ?? [], d.lineas, d.adiciones, export_);
     setFilas(
-      d.calculos.ordenCargue.map((o) => {
-        const linea = d.lineas.find((l) => l.orden === o.orden)!;
-        return nueva({
-          caja: o.cajas === "—" ? "1" : o.cajas.split(" - ")[0],
-          productoId: linea.productoId,
-          tipoBolsaId: export_,
-          bolsas: "1",
-          peces: String(o.cantidad),
-        });
-      }),
+      propuesta.map((p) =>
+        nueva({
+          caja: p.caja,
+          productoId: p.productoId,
+          tipoBolsaId: p.tipoBolsaId,
+          bolsas: String(p.bolsas),
+          peces: String(p.peces),
+          precio: p.precio === null ? "" : String(p.precio),
+        }),
+      ),
     );
+    const sinDatos = (d.cargue?.filas ?? []).filter((f) => !primeraCaja(f.caja) || !f.tipoBolsaId || !f.cantidadBolsa).length;
+    setAviso(
+      `Empaque propuesto desde la orden de cargue (${propuesta.reduce((s, p) => s + p.bolsas * p.peces, 0).toLocaleString("es-CO")} peces).` +
+        (sinDatos > 0 ? ` ${sinDatos} especie(s) sin caja, bolsa o peces por bolsa en la orden: van en la caja anterior, bolsa Export y una sola bolsa.` : "") +
+        " Revisa y guarda.",
+    );
+  };
 
   return (
     <div className="flex flex-col gap-5">
