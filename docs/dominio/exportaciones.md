@@ -64,7 +64,13 @@ los cargos. Las especies de la preinvoice muestran su **código AUNAP** (o «Sin
     preinvoice.
 - **Factura**: por fila del empaque real (bolsas × peces × precio); descuento; cajas reales con heat packs;
   cargos; AWB real (o el estimado mientras no exista).
-- **Nota crédito**: (DOA + ADD + FINAL) × precio, agrupado por especie, menos el descuento.
+- **Nota crédito**: (DOA + ADD + FINAL) × precio, agrupado por especie, **más los ajustes por reclamo**, menos el descuento.
+  - **Ajuste por reclamo**: el cliente recibió los peces pero no eran lo esperado (talla, calidad, color…) y se acordó un
+    precio menor. Se registra en el paso «DOA y nota crédito» (solo con la factura emitida): especie y precio facturado,
+    peces, **precio acordado por pez** (menor al facturado) y **motivo** del maestro *Motivos de reclamo* (TALLA, CALIDAD,
+    COLOR, ESPECIE, OTRO), con nota opcional. Crédito = peces × (facturado − acordado). La factura no cambia.
+  - Un pez no puede estar a la vez en DOA y en reclamo: por especie × precio, DOA + reclamos ≤ enviados.
+  - El PDF muestra la tabla DOA, la tabla *Price adjustments (claims)* y el total; el CRM y la torre de vuelos se actualizan.
 
 ## Reglas
 

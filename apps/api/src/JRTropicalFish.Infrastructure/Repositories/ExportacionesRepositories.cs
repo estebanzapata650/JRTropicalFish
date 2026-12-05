@@ -155,6 +155,21 @@ public class EmbarqueRepository(PostgresConnectionFactory conexiones) : Reposito
     public Task EliminarAdicionAsync(Guid embarqueId, Guid adicionId, CancellationToken ct = default) =>
         EjecutarAsync("CALL sp_embarque_adicion_eliminar(@Id::uuid, @EmbarqueId::uuid)", new { Id = adicionId, EmbarqueId = embarqueId }, ct);
 
+    public Task<IReadOnlyList<EmbarqueReclamoFila>> ReclamosAsync(Guid id, CancellationToken ct = default) =>
+        ListarAsync<EmbarqueReclamoFila>("SELECT * FROM fn_embarque_reclamos(@Id::uuid)", new { Id = id }, ct);
+
+    public Task CrearReclamoAsync(EmbarqueReclamo r, DateTime fecha, CancellationToken ct = default) =>
+        EjecutarAsync(
+            """
+            CALL sp_embarque_reclamo_crear(@Id::uuid, @EmbarqueId::uuid, @ProductoId::uuid, @MotivoId::uuid, @Peces::integer,
+                @PrecioFacturado::numeric, @PrecioNuevo::numeric, @Nota::text, @RegistradoPor::text, @Fecha::timestamptz)
+            """,
+            new { r.Id, r.EmbarqueId, r.ProductoId, r.MotivoId, r.Peces, r.PrecioFacturado, r.PrecioNuevo, r.Nota, r.RegistradoPor, Fecha = fecha },
+            ct);
+
+    public Task EliminarReclamoAsync(Guid embarqueId, Guid reclamoId, CancellationToken ct = default) =>
+        EjecutarAsync("CALL sp_embarque_reclamo_eliminar(@Id::uuid, @EmbarqueId::uuid)", new { Id = reclamoId, EmbarqueId = embarqueId }, ct);
+
     public Task<IReadOnlyList<DocumentoEmbarqueFila>> DocumentosAsync(Guid id, CancellationToken ct = default) =>
         ListarAsync<DocumentoEmbarqueFila>("SELECT * FROM fn_embarque_documentos(@Id::uuid)", new { Id = id }, ct);
 

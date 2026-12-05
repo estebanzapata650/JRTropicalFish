@@ -234,25 +234,56 @@ public static class DocumentosEmbarque
         var e = d.Detalle.Embarque;
         var n = d.Detalle.Calculos.NotaCredito;
         var numero = e.FacturaNumero is { } f ? $"{f}-01" : e.Codigo;
-        var filas = n.Lineas.Select(l => Fila(l.ProductoCodigo, l.NombreCientifico, l.NombreComun ?? "", Entero(l.Muertos), Usd(l.Precio), Usd(l.Total))).ToList();
-        var totales = new List<IReadOnlyList<string>> { Fila("", "Subtotal DOA fish", "", Entero(n.Muertos), "", Usd(n.Subtotal)) };
-        if (n.Descuento > 0)
+        var secciones = new List<SeccionInforme> { Encabezado(d, "Credit note N°", numero, e.NotaCreditoFecha) };
+        if (n.Lineas.Count > 0)
         {
-            totales.Add(Fila("", "Discount from DOA fish", "", "", Pct(e.DescuentoPeces), Usd(-n.Descuento)));
-        }
-
-        totales.Add(Fila("", "TOTAL CREDIT NOTE", "", "", "", Usd(n.Total)));
-        return Documento(d, "CREDIT NOTE", $"N° {numero}",
-        [
-            Encabezado(d, "Credit note N°", numero, e.NotaCreditoFecha),
-            new SeccionTabla("", ["COD", "SCIENTIFIC NAME", "COMMON NAME", "DOA", "PRICE", "TOTAL"], filas, [3, 10, 10, 3, 3, 4])
+            var filas = n.Lineas.Select(l => Fila(l.ProductoCodigo, l.NombreCientifico, l.NombreComun ?? "", Entero(l.Muertos), Usd(l.Precio), Usd(l.Total))).ToList();
+            secciones.Add(new SeccionTabla("DOA", ["COD", "SCIENTIFIC NAME", "COMMON NAME", "DOA", "PRICE", "TOTAL"], filas, [3, 10, 10, 3, 3, 4])
             {
                 Alineaciones = [I, I, I, D, D, D],
-                Totales = totales,
+                Totales = [Fila("", "Subtotal DOA fish", "", Entero(n.Muertos), "", Usd(n.SubtotalDoa))],
                 Compacta = true,
-            },
-            Firma(d.Empresa),
-        ]);
+            });
+        }
+
+        if (n.Reclamos.Count > 0)
+        {
+            // Reclamo acordado con el cliente: los peces se cobran al precio nuevo; se acredita la diferencia.
+            var filas = n.Reclamos.Select(r => Fila(
+                r.ProductoCodigo, r.NombreCientifico, r.Nota is null ? r.Motivo : $"{r.Motivo} · {r.Nota}", Entero(r.Peces),
+                Usd(r.PrecioFacturado), Usd(r.PrecioNuevo), Usd(r.Credito))).ToList();
+            secciones.Add(new SeccionTabla(
+                "PRICE ADJUSTMENTS (CLAIMS)", ["COD", "SCIENTIFIC NAME", "REASON", "QTY", "INVOICED", "AGREED", "CREDIT"], filas, [3, 9, 10, 3, 3, 3, 4])
+            {
+                Alineaciones = [I, I, I, D, D, D, D],
+                Totales = [Fila("", "Subtotal price adjustments", "", Entero(n.Reclamos.Sum(r => r.Peces)), "", "", Usd(n.SubtotalReclamos))],
+                Compacta = true,
+            });
+        }
+
+        var resumen = new List<IReadOnlyList<string>>();
+        if (n.Lineas.Count > 0)
+        {
+            resumen.Add(Fila("DOA fish", Usd(n.SubtotalDoa)));
+        }
+
+        if (n.Reclamos.Count > 0)
+        {
+            resumen.Add(Fila("Price adjustments (claims)", Usd(n.SubtotalReclamos)));
+        }
+
+        if (n.Descuento > 0)
+        {
+            resumen.Add(Fila($"Invoice discount ({Pct(e.DescuentoPeces)})", Usd(-n.Descuento)));
+        }
+
+        secciones.Add(new SeccionTabla("", ["Concept", "Value"], resumen, [4, 1])
+        {
+            Alineaciones = [I, D],
+            Totales = [Fila("TOTAL CREDIT NOTE", Usd(n.Total))],
+        });
+        secciones.Add(Firma(d.Empresa));
+        return Documento(d, "CREDIT NOTE", $"N° {numero}", secciones);
     }
 
     private static InformeModelo Balance(DatosDocumento d)

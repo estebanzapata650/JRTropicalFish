@@ -170,6 +170,17 @@ export async function agregarAdicionAction(id: string, datos: { productoId: stri
   return ejecutar(`${base}/embarques/${id}/adiciones`, "POST", datos, "No se pudo registrar la adición.");
 }
 
+export async function agregarReclamoAction(
+  id: string,
+  datos: { productoId: string; motivoId: string; peces: number; precioFacturado: number; precioNuevo: number; nota: string | null },
+) {
+  return ejecutar(`${base}/embarques/${id}/reclamos`, "POST", datos, "No se pudo registrar el reclamo.");
+}
+
+export async function eliminarReclamoAction(id: string, reclamoId: string) {
+  return ejecutar(`${base}/embarques/${id}/reclamos/${reclamoId}`, "DELETE", null, "No se pudo quitar el reclamo.");
+}
+
 export async function eliminarAdicionAction(id: string, adicionId: string) {
   return ejecutar(`${base}/embarques/${id}/adiciones/${adicionId}`, "DELETE", null, "No se pudo quitar la adición.");
 }

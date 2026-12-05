@@ -534,6 +534,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasOne<Producto>().WithMany().HasForeignKey(e => e.ProductoId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<EmbarqueReclamo>(entity =>
+        {
+            entity.ToTable("embarque_reclamos", t => t.HasCheckConstraint(
+                "ck_embarque_reclamos_valores", "peces > 0 AND precio_nuevo >= 0 AND precio_nuevo < precio_facturado"));
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.PrecioFacturado).HasPrecision(12, 4);
+            entity.Property(e => e.PrecioNuevo).HasPrecision(12, 4);
+            entity.Property(e => e.Nota).HasMaxLength(300);
+            entity.Property(e => e.RegistradoPor).HasMaxLength(200);
+            entity.HasIndex(e => e.EmbarqueId);
+            entity.HasOne<Embarque>().WithMany().HasForeignKey(e => e.EmbarqueId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Producto>().WithMany().HasForeignKey(e => e.ProductoId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<MotivoReclamo>().WithMany().HasForeignKey(e => e.MotivoId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<EmbarqueEmpaque>(entity =>
         {
             entity.ToTable("embarque_empaque", t =>
@@ -1088,6 +1103,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         ConfigurarCatalogo<CausaMortalidad>(modelBuilder, "causas_mortalidad");
         ConfigurarCatalogo<ConceptoCosto>(modelBuilder, "conceptos_costo");
         ConfigurarCatalogo<TipoDocumento>(modelBuilder, "tipos_documento");
+        ConfigurarCatalogo<MotivoReclamo>(modelBuilder, "motivos_reclamo");
     }
 
     /// <summary>

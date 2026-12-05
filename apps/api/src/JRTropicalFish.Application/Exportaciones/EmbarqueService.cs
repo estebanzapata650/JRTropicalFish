@@ -39,6 +39,7 @@ public class EmbarqueService(
     IServicioCorreo correo,
     IUsuarioActual usuario,
     IReloj reloj,
+    IMaestroRepository maestros,
     ServicioAuditoria auditoria)
 {
     public const string Entidad = "Embarque";
@@ -588,6 +589,13 @@ public class EmbarqueService(
             }
         }
 
+        var reclamos = await embarques.ReclamosAsync(id, ct);
+        var nuevos = filas.ToDictionary(f => f.Id, f => f.Doa + f.DoaAdicional + f.DoaFinal);
+        if (ReglasEmbarque.ValidarDoaConReclamos(empaque.Values.ToList(), nuevos, reclamos) is { } excede)
+        {
+            return Error.Validacion(excede);
+        }
+
         var antes = empaque.Values.Sum(f => f.Muertos);
         await embarques.GuardarDoaAsync(id, filas, reloj.AhoraUtc, ct);
         if (e.NotaCreditoFecha is null && filas.Any(f => f.Doa + f.DoaAdicional + f.DoaFinal > 0))
@@ -599,6 +607,81 @@ public class EmbarqueService(
         await SincronizarCrmAsync((await embarques.ObtenerAsync(id, ct))!, ct);
         return id;
     }
+
+    /// <summary>
+    /// Ajuste de precio por reclamo del cliente (talla, calidad…): un precio acordado menor para algunos peces de una especie.
+    /// Va a la nota crédito, al balance y a la torre de vuelos; la factura no cambia. Se registra después de facturar.
+    /// </summary>
+    public async Task<Resultado<IReadOnlyList<EmbarqueReclamoFila>>> AgregarReclamoAsync(
+        Guid id, CrearReclamoRequest r, AlcanceCrm alcance, CancellationToken ct = default)
+    {
+        if (await Visible(id, alcance, ct) is not { } e)
+        {
+            return NoExiste();
+        }
+
+        if (e.Estado is not (EstadosEmbarque.Facturado or EstadosEmbarque.Cerrado))
+        {
+            return Error.Conflicto("Los reclamos se registran después de emitir la factura.");
+        }
+
+        var empaque = await embarques.EmpaqueAsync(id, ct);
+        var existentes = await embarques.ReclamosAsync(id, ct);
+        var motivo = await maestros.ObtenerAsync("motivos_reclamo", r.MotivoId, ct);
+        var motivos = motivo is { Activo: true } ? new HashSet<Guid> { motivo.Id } : [];
+        if (ReglasEmbarque.ValidarReclamo(r, empaque, existentes, motivos) is { } error)
+        {
+            return Error.Validacion(error);
+        }
+
+        var reclamo = new EmbarqueReclamo
+        {
+            EmbarqueId = id, ProductoId = r.ProductoId, MotivoId = r.MotivoId, Peces = r.Peces, PrecioFacturado = r.PrecioFacturado,
+            PrecioNuevo = r.PrecioNuevo, Nota = Limpiar(r.Nota), RegistradoPor = usuario.Nombre,
+        };
+        await embarques.CrearReclamoAsync(reclamo, reloj.AhoraUtc, ct);
+        if (e.NotaCreditoFecha is null)
+        {
+            await embarques.RegistrarNotaCreditoAsync(id, reloj.Hoy, reloj.AhoraUtc, ct);
+        }
+
+        var codigo = empaque.First(f => f.ProductoId == r.ProductoId).ProductoCodigo;
+        await auditoria.CambiosAsync(
+            Entidad, id,
+            [new CambioAuditado("Reclamo", null, DescribirReclamo(codigo, motivo!.Nombre, r.Peces, r.PrecioFacturado, r.PrecioNuevo, reclamo.Nota))], ct);
+        await SincronizarCrmAsync((await embarques.ObtenerAsync(id, ct))!, ct);
+        return Resultado<IReadOnlyList<EmbarqueReclamoFila>>.Ok(await embarques.ReclamosAsync(id, ct));
+    }
+
+    public async Task<Resultado<IReadOnlyList<EmbarqueReclamoFila>>> EliminarReclamoAsync(
+        Guid id, Guid reclamoId, AlcanceCrm alcance, CancellationToken ct = default)
+    {
+        if (await Visible(id, alcance, ct) is not { } e)
+        {
+            return NoExiste();
+        }
+
+        if (e.Estado is not (EstadosEmbarque.Facturado or EstadosEmbarque.Cerrado))
+        {
+            return Error.Conflicto("Los reclamos se registran después de emitir la factura.");
+        }
+
+        if ((await embarques.ReclamosAsync(id, ct)).FirstOrDefault(x => x.Id == reclamoId) is not { } quitado)
+        {
+            return Error.NoEncontrado("El reclamo no existe.");
+        }
+
+        await embarques.EliminarReclamoAsync(id, reclamoId, ct);
+        await auditoria.CambiosAsync(
+            Entidad, id,
+            [new CambioAuditado("Reclamo", DescribirReclamo(quitado.ProductoCodigo, quitado.Motivo, quitado.Peces, quitado.PrecioFacturado, quitado.PrecioNuevo, quitado.Nota), "Quitado")],
+            ct);
+        await SincronizarCrmAsync((await embarques.ObtenerAsync(id, ct))!, ct);
+        return Resultado<IReadOnlyList<EmbarqueReclamoFila>>.Ok(await embarques.ReclamosAsync(id, ct));
+    }
+
+    private static string DescribirReclamo(string codigo, string motivo, int peces, decimal facturado, decimal nuevo, string? nota) =>
+        string.Create(CultureInfo.InvariantCulture, $"{codigo}: {peces} peces de USD {facturado:0.####} a {nuevo:0.####} · {motivo}") + (nota is null ? "" : $" · {nota}");
 
     public async Task<Resultado<Guid>> CambiarEstadoAsync(Guid id, CambiarEstadoEmbarqueRequest r, AlcanceCrm alcance, CancellationToken ct = default)
     {
@@ -826,6 +909,7 @@ public class EmbarqueService(
         var tipos = await TiposCajaAsync(ct);
         var cliente = await clientes.ObtenerAsync(e.ClienteId, ct);
         var adiciones = await embarques.AdicionesAsync(e.Id, ct);
+        var reclamos = await embarques.ReclamosAsync(e.Id, ct);
         var mapaAunap = await aunap.MapaAsync(ct);
         var codigosAunap = lineas.Select(l => l.ProductoId)
             .Concat(adiciones.Select(a => a.ProductoId))
@@ -837,14 +921,15 @@ public class EmbarqueService(
             e, tarifas, cargos, estimadas, reales, lineas, empaque,
             await embarques.DocumentosAsync(e.Id, ct),
             await embarques.EnviosAsync(e.Id, ct),
-            ReglasEmbarque.Calcular(e, tarifas, cargos, estimadas, reales, lineas, empaque, tipos),
+            ReglasEmbarque.Calcular(e, tarifas, cargos, estimadas, reales, lineas, empaque, tipos, reclamos),
             cliente?.Email,
             cliente?.TelefonoWhatsapp,
             adiciones,
             await PedidoDelEmbarqueAsync(e, ct),
             await pagos.ResumenAsync(e.VentaId, ct),
             codigosAunap,
-            await OrdenCargueAsync(e, lineas, adiciones, ct));
+            await OrdenCargueAsync(e, lineas, adiciones, ct),
+            reclamos);
     }
 
     private async Task<byte[]> GenerarAsync(EmbarqueFila e, string tipo, CancellationToken ct)

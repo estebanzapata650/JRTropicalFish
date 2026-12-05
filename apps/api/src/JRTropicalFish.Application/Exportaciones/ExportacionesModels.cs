@@ -208,7 +208,8 @@ public sealed record EmbarqueDetalle(
     PedidoDelEmbarque? Pedido,
     JRTropicalFish.Application.Crm.PagoVentaResumen? Pago = null,
     IReadOnlyDictionary<Guid, string>? CodigosAunap = null,
-    OrdenCargue? Cargue = null);
+    OrdenCargue? Cargue = null,
+    IReadOnlyList<EmbarqueReclamoFila>? Reclamos = null);
 
 /// <summary>El pedido de cliente del embarque visto desde exportaciones: cuánto despachó bodega (total y por especie).</summary>
 public sealed record PedidoDelEmbarque(
@@ -352,7 +353,40 @@ public sealed record LineaNotaCredito(string ProductoCodigo, string NombreCienti
     public decimal Total => Math.Round(Muertos * Precio, 2);
 }
 
-public sealed record CalculoNotaCredito(IReadOnlyList<LineaNotaCredito> Lineas, int Muertos, decimal Subtotal, decimal Descuento, decimal Total);
+/// <summary>
+/// Nota crédito: muertos (DOA) por su precio más los ajustes de precio por reclamo, menos el descuento de la factura.
+/// </summary>
+public sealed record CalculoNotaCredito(
+    IReadOnlyList<LineaNotaCredito> Lineas,
+    int Muertos,
+    IReadOnlyList<EmbarqueReclamoFila> Reclamos,
+    decimal SubtotalDoa,
+    decimal SubtotalReclamos,
+    decimal Subtotal,
+    decimal Descuento,
+    decimal Total);
+
+/// <summary>Ajuste de precio por reclamo (fn_embarque_reclamos). Crédito = peces × (facturado − acordado).</summary>
+public sealed record EmbarqueReclamoFila(
+    Guid Id,
+    Guid ProductoId,
+    string ProductoCodigo,
+    string NombreCientifico,
+    string? NombreComun,
+    Guid MotivoId,
+    string Motivo,
+    int Peces,
+    decimal PrecioFacturado,
+    decimal PrecioNuevo,
+    string? Nota,
+    string? RegistradoPor,
+    DateTime CreadoEn)
+{
+    public decimal Credito => Math.Round(Peces * (PrecioFacturado - PrecioNuevo), 2);
+}
+
+/// <param name="PrecioFacturado">El precio de una fila del empaque de esa especie (con el que se facturó).</param>
+public sealed record CrearReclamoRequest(Guid ProductoId, Guid MotivoId, int Peces, decimal PrecioFacturado, decimal PrecioNuevo, string? Nota);
 
 public sealed record CalculoBalance(decimal Factura, decimal NotaCredito, decimal Anticipo)
 {

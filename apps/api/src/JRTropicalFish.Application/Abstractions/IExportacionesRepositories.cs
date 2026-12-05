@@ -68,6 +68,13 @@ public interface IEmbarqueRepository
 
     Task EliminarAdicionAsync(Guid embarqueId, Guid adicionId, CancellationToken ct = default);
 
+    /// <summary>Ajustes de precio por reclamo del embarque (van a la nota crédito).</summary>
+    Task<IReadOnlyList<EmbarqueReclamoFila>> ReclamosAsync(Guid id, CancellationToken ct = default);
+
+    Task CrearReclamoAsync(EmbarqueReclamo r, DateTime fecha, CancellationToken ct = default);
+
+    Task EliminarReclamoAsync(Guid embarqueId, Guid reclamoId, CancellationToken ct = default);
+
     Task<IReadOnlyList<DocumentoEmbarqueFila>> DocumentosAsync(Guid id, CancellationToken ct = default);
 
     Task<IReadOnlyList<EnvioDocumentoFila>> EnviosAsync(Guid id, CancellationToken ct = default);

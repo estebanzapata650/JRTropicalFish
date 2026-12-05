@@ -251,6 +251,9 @@ export type Calculos = {
   notaCredito: {
     lineas: { productoCodigo: string; nombreCientifico: string; nombreComun: string | null; muertos: number; precio: number; total: number }[];
     muertos: number;
+    reclamos: ReclamoEmbarque[];
+    subtotalDoa: number;
+    subtotalReclamos: number;
     subtotal: number;
     descuento: number;
     total: number;
@@ -399,6 +402,7 @@ export type EmbarqueDetalle = {
   codigosAunap: Record<string, string> | null;
   /** Orden de cargue armada por bodega (pedido + adiciones). */
   cargue: OrdenCargue | null;
+  reclamos: ReclamoEmbarque[] | null;
 };
 
 export type FilaCargue = {
@@ -420,6 +424,24 @@ export type FilaCargue = {
   /** Acuarios de las reservas: "A-12: 30 · A-14: 20". */
   acuarios: string | null;
   nota: string | null;
+};
+
+/** Ajuste de precio por reclamo del cliente (va a la nota crédito): crédito = peces × (facturado − acordado). */
+export type ReclamoEmbarque = {
+  id: string;
+  productoId: string;
+  productoCodigo: string;
+  nombreCientifico: string;
+  nombreComun: string | null;
+  motivoId: string;
+  motivo: string;
+  peces: number;
+  precioFacturado: number;
+  precioNuevo: number;
+  nota: string | null;
+  registradoPor: string | null;
+  creadoEn: string;
+  credito: number;
 };
 
 export type OrdenCargue = { filas: FilaCargue[]; actualizadoPor: string | null; actualizadoEn: string | null; totalCajas: number };

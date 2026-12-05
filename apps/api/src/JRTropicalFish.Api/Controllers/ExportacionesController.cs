@@ -180,6 +180,17 @@ public class EmbarquesController(EmbarqueService service, IUsuarioActual usuario
     public async Task<IActionResult> Doa(Guid id, GuardarDoaRequest request, CancellationToken ct) =>
         (await service.GuardarDoaAsync(id, request, Alcance, ct)).ARespuesta();
 
+    /// <summary>Ajuste de precio por reclamo del cliente: va a la nota crédito (la factura no cambia).</summary>
+    [HttpPost("{id:guid}/reclamos")]
+    [RequierePermiso(Permisos.ExportacionesGestionar)]
+    public async Task<IActionResult> AgregarReclamo(Guid id, CrearReclamoRequest request, CancellationToken ct) =>
+        (await service.AgregarReclamoAsync(id, request, Alcance, ct)).ARespuesta();
+
+    [HttpDelete("{id:guid}/reclamos/{reclamoId:guid}")]
+    [RequierePermiso(Permisos.ExportacionesGestionar)]
+    public async Task<IActionResult> EliminarReclamo(Guid id, Guid reclamoId, CancellationToken ct) =>
+        (await service.EliminarReclamoAsync(id, reclamoId, Alcance, ct)).ARespuesta();
+
     /// <summary>
     /// Cambio de estado manual. Bodega (<c>exportaciones:empacar</c>) solo puede marcar «empacado» o
     /// devolverlo a «confirmado»; el resto exige <c>exportaciones:gestionar</c>.

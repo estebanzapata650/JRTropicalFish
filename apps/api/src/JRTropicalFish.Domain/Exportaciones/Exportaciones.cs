@@ -585,3 +585,31 @@ public class EmbarqueCargue : EntidadBase
 
     public string? ActualizadoPor { get; set; }
 }
+
+/// <summary>
+/// Ajuste de precio por reclamo del cliente después de facturar: el pez no era lo esperado (talla, calidad, color…) y se
+/// acordó un precio menor para algunos peces. Va a la nota crédito: peces × (precio facturado − precio acordado). La
+/// factura no cambia.
+/// </summary>
+public class EmbarqueReclamo : EntidadBase
+{
+    public Guid EmbarqueId { get; set; }
+
+    public Guid ProductoId { get; set; }
+
+    /// <summary>Motivo del maestro <c>motivos_reclamo</c>.</summary>
+    public Guid MotivoId { get; set; }
+
+    /// <summary>Peces a los que aplica el nuevo precio.</summary>
+    public int Peces { get; set; }
+
+    /// <summary>Precio por pez con el que se facturó (el de una fila del empaque).</summary>
+    public decimal PrecioFacturado { get; set; }
+
+    /// <summary>Precio por pez acordado con el cliente (menor que el facturado).</summary>
+    public decimal PrecioNuevo { get; set; }
+
+    public string? Nota { get; set; }
+
+    public string? RegistradoPor { get; set; }
+}

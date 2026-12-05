@@ -42,3 +42,9 @@ public class ConceptoCosto : CatalogoSimple;
 /// <summary>Tipo de documento de comercio exterior (proforma, VUCE, DEX, CITES, AWB…). No confundir con los tipos de
 /// identificación de las personas.</summary>
 public class TipoDocumento : CatalogoSimple;
+
+/// <summary>
+/// Motivo de un reclamo del cliente que lleva a un ajuste de precio en la nota crédito (talla, calidad, color, especie…).
+/// El nombre sale en la nota crédito al cliente: conviene en español e inglés ("Talla diferente / Wrong size").
+/// </summary>
+public class MotivoReclamo : CatalogoSimple;

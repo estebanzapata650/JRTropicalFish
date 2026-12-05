@@ -134,7 +134,12 @@ public static class ReglasEmbarque
     }
 
     /// <summary>Nota crédito: muertos reportados (DOA + ADD + FINAL) por especie × precio, menos el descuento.</summary>
-    public static CalculoNotaCredito NotaCredito(IReadOnlyList<EmbarqueEmpaqueFila> empaque, decimal descuentoPorcentaje)
+    /// <summary>
+    /// Nota crédito: (DOA + ADD + FINAL) × precio por especie y precio, más los ajustes por reclamo (peces × diferencia de
+    /// precio), menos el descuento de la factura sobre ese subtotal.
+    /// </summary>
+    public static CalculoNotaCredito NotaCredito(
+        IReadOnlyList<EmbarqueEmpaqueFila> empaque, decimal descuentoPorcentaje, IReadOnlyList<EmbarqueReclamoFila>? reclamos = null)
     {
         var lineas = empaque
             .Where(e => e.Muertos > 0)
@@ -143,9 +148,74 @@ public static class ReglasEmbarque
                 g.Key.ProductoCodigo, g.Key.NombreCientifico, g.First().NombreFactura ?? PrimerNombre(g.First().NombreComun), g.Sum(e => e.Muertos), g.Key.Precio))
             .OrderBy(l => l.ProductoCodigo, StringComparer.Ordinal)
             .ToList();
-        var subtotal = lineas.Sum(l => l.Total);
+        var ajustes = (reclamos ?? []).OrderBy(x => x.ProductoCodigo, StringComparer.Ordinal).ThenBy(x => x.CreadoEn).ToList();
+        var subtotalDoa = lineas.Sum(l => l.Total);
+        var subtotalReclamos = ajustes.Sum(x => x.Credito);
+        var subtotal = subtotalDoa + subtotalReclamos;
         var descuento = Dinero(subtotal * descuentoPorcentaje / 100m);
-        return new CalculoNotaCredito(lineas, lineas.Sum(l => l.Muertos), subtotal, descuento, subtotal - descuento);
+        return new CalculoNotaCredito(
+            lineas, lineas.Sum(l => l.Muertos), ajustes, subtotalDoa, subtotalReclamos, subtotal, descuento, subtotal - descuento);
+    }
+
+    /// <summary>
+    /// Un ajuste por reclamo: especie y precio de la factura (una fila del empaque), motivo de la lista, precio acordado
+    /// menor y peces que no superen lo enviado a ese precio menos los muertos y otros reclamos.
+    /// </summary>
+    public static string? ValidarReclamo(
+        CrearReclamoRequest r,
+        IReadOnlyList<EmbarqueEmpaqueFila> empaque,
+        IReadOnlyList<EmbarqueReclamoFila> existentes,
+        IReadOnlySet<Guid> motivos)
+    {
+        var filas = empaque.Where(e => e.ProductoId == r.ProductoId && e.Precio == r.PrecioFacturado).ToList();
+        if (filas.Count == 0)
+        {
+            return "Elige una especie de la factura con el precio con que se facturó.";
+        }
+
+        if (!motivos.Contains(r.MotivoId))
+        {
+            return "Elige el motivo del reclamo.";
+        }
+
+        if (r.Peces <= 0)
+        {
+            return "Indica a cuántos peces aplica el nuevo precio.";
+        }
+
+        if (r.PrecioNuevo < 0 || r.PrecioNuevo >= r.PrecioFacturado)
+        {
+            return "El precio acordado debe ser menor que el facturado y no negativo.";
+        }
+
+        if (r.Nota?.Trim().Length > 300)
+        {
+            return "La nota va hasta 300 caracteres.";
+        }
+
+        var libres = filas.Sum(f => f.Cantidad - f.Muertos)
+            - existentes.Where(x => x.ProductoId == r.ProductoId && x.PrecioFacturado == r.PrecioFacturado).Sum(x => x.Peces);
+        return r.Peces > libres
+            ? $"{filas[0].ProductoCodigo}: a ese precio quedan {Math.Max(0, libres)} peces sin DOA ni otro reclamo."
+            : null;
+    }
+
+    /// <summary>Que los muertos más los peces con reclamo no superen lo enviado de cada especie a cada precio.</summary>
+    public static string? ValidarDoaConReclamos(
+        IReadOnlyList<EmbarqueEmpaqueFila> empaque, IReadOnlyDictionary<Guid, int> muertosPorFila, IReadOnlyList<EmbarqueReclamoFila> reclamos)
+    {
+        foreach (var g in empaque.GroupBy(e => (e.ProductoId, e.Precio)))
+        {
+            var enviados = g.Sum(e => e.Cantidad);
+            var muertos = g.Sum(e => muertosPorFila.GetValueOrDefault(e.Id, e.Muertos));
+            var reclamados = reclamos.Where(x => x.ProductoId == g.Key.ProductoId && x.PrecioFacturado == g.Key.Precio).Sum(x => x.Peces);
+            if (muertos + reclamados > enviados)
+            {
+                return $"{g.First().ProductoCodigo}: {muertos} muertos más {reclamados} peces con reclamo superan los {enviados} enviados.";
+            }
+        }
+
+        return null;
     }
 
     public static CalculoBalance Balance(CalculoFactura factura, CalculoNotaCredito nota, decimal anticipo) =>
@@ -160,13 +230,14 @@ public static class ReglasEmbarque
         IReadOnlyList<CajaCantidad> reales,
         IReadOnlyList<EmbarqueLineaFila> lineas,
         IReadOnlyList<EmbarqueEmpaqueFila> empaque,
-        IReadOnlyDictionary<Guid, TipoCajaFila> tipos)
+        IReadOnlyDictionary<Guid, TipoCajaFila> tipos,
+        IReadOnlyList<EmbarqueReclamoFila>? reclamos = null)
     {
         var fleteEstimado = Flete(estimadas, tipos, tarifas);
         var preinvoice = Preinvoice(lineas, e.DescuentoPeces, estimadas, tipos, cargos, fleteEstimado.Total);
         var cajasFactura = reales.Any(c => c.Cantidad > 0) ? reales : estimadas;
         var factura = Factura(empaque, e.DescuentoPeces, cajasFactura, tipos, cargos, e.AwbValor, Flete(cajasFactura, tipos, tarifas).Total);
-        var nota = NotaCredito(empaque, e.DescuentoPeces);
+        var nota = NotaCredito(empaque, e.DescuentoPeces, reclamos);
         return new CalculosEmbarque(preinvoice, fleteEstimado, OrdenCargue(lineas), factura, nota, Balance(factura, nota, e.AnticipoRecibido));
     }
 

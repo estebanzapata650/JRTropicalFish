@@ -29,6 +29,7 @@ public static class RegistroMaestros
     public const string CausasMortalidad = "causas-mortalidad";
     public const string ConceptosCosto = "conceptos-costo";
     public const string TiposDocumento = "tipos-documento";
+    public const string MotivosReclamo = "motivos-reclamo";
 
     public static readonly IReadOnlyList<DefinicionMaestro> Todos =
     [
@@ -49,6 +50,8 @@ public static class RegistroMaestros
             "Costos de una compra o importación: flete, nacionalización, certificados…"),
         new(TiposDocumento, "tipos_documento", "Tipos de documento", "tipo de documento",
             "Documentos de comercio exterior: proforma, VUCE, DEX, CITES, guía aérea…"),
+        new(MotivosReclamo, "motivos_reclamo", "Motivos de reclamo", "motivo de reclamo",
+            "Por qué el cliente pide un ajuste de precio en la nota crédito (talla, calidad, color…). Sale en la nota crédito: en español e inglés."),
     ];
 
     public static DefinicionMaestro? Buscar(string? clave) =>
