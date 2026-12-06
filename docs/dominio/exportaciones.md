@@ -30,6 +30,13 @@ hace el picking y el despacho de stock contra las mismas líneas (ver [`inventar
 Cada documento se ve, se descarga o **se envía por correo** al cliente (PDF adjunto; queda registro). Con el
 proveedor de correo `Disco` (desarrollo) el correo y el PDF se guardan en disco, no salen a internet.
 
+**En Excel** (2026-12-05): cada paso tiene, junto a «PDF», un botón «Excel» con el mismo documento
+(`GET /embarques/{id}/documentos/{tipo}/excel`) en el formato de la proforma: logo y razón social, título a la derecha,
+bloques del cliente y del documento, tablas con encabezado azul y bordes, y las cifras como números (`GeneradorInformeExcel`
+arma el mismo `InformeModelo` del PDF; `InformeModelo.Cultura = "es-CO"` en la orden de cargue para leer `2.000` como
+dos mil). La factura emitida se arma de nuevo con los datos del embarque: el PDF guardado sigue siendo el oficial. La
+proforma de la VUCE conserva su propio Excel (valor unitario en blanco).
+
 También **por WhatsApp**: el diálogo «Enviar» descarga el PDF y abre `wa.me` con el número del cliente y un mensaje en
 inglés. WhatsApp no recibe adjuntos por enlace, así que el comercial arrastra el PDF al chat. El envío queda registrado
 con el proveedor «WhatsApp» y sin confirmación de entrega. Adjuntarlo de forma automática exigiría la API de WhatsApp

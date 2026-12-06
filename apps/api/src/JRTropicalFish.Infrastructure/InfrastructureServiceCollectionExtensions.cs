@@ -74,6 +74,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IGeneradorInformePdf, GeneradorInformePdfQuestPdf>();
         services.AddSingleton<IGeneradorInformeAunapExcel, GeneradorInformeAunapExcel>();
         services.AddSingleton<IGeneradorTablaExcel, GeneradorTablaExcel>();
+        services.AddSingleton<IGeneradorInformeExcel, GeneradorInformeExcel>();
         RegistrarAlmacenArchivos(services, configuration);
         RegistrarCorreo(services, configuration);
 

@@ -163,7 +163,7 @@ public static class DocumentosEmbarque
                 Compacta = true,
             },
         ])
-        { Logo = d.Logo, Horizontal = true };
+        { Logo = d.Logo, Horizontal = true, Cultura = "es-CO" };
     }
 
     private static InformeModelo Empaque(DatosDocumento d)

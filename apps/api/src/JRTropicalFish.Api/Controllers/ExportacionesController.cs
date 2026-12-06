@@ -234,6 +234,21 @@ public class EmbarquesController(EmbarqueService service, IUsuarioActual usuario
         return File(resultado.Valor.Contenido, "application/pdf", resultado.Valor.NombreArchivo);
     }
 
+    /// <summary>El mismo documento en Excel, con el formato de la proforma.</summary>
+    [HttpGet("{id:guid}/documentos/{tipo}/excel")]
+    [RequierePermiso(Permisos.ExportacionesLeer)]
+    public async Task<IActionResult> DocumentoExcel(Guid id, string tipo, CancellationToken ct)
+    {
+        var resultado = await service.DocumentoExcelAsync(id, tipo, Alcance, ct);
+        if (!resultado.Exitoso)
+        {
+            return ResultadoHttp.Error(resultado.Error!);
+        }
+
+        Response.Headers.CacheControl = "private, no-store";
+        return File(resultado.Valor.Contenido, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", resultado.Valor.NombreArchivo);
+    }
+
     [HttpPost("{id:guid}/documentos/{tipo}/enviar")]
     [RequierePermiso(Permisos.ExportacionesGestionar)]
     public async Task<IActionResult> Enviar(Guid id, string tipo, EnviarDocumentoRequest request, CancellationToken ct) =>

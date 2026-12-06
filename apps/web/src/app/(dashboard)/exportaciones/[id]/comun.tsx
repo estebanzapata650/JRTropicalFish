@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, Download, Eye, Lock, MessageCircle, Send } from "lucide-react";
+import { Check, Download, Eye, FileSpreadsheet, Lock, MessageCircle, Send } from "lucide-react";
 import { Dialogo } from "@/components/Dialogo";
 import { Campo } from "@/components/campos";
 import { enlaceWhatsapp, numeroWhatsapp } from "@/lib/crm";
@@ -65,6 +65,7 @@ export function BotonesDocumento({
   correoCliente,
   whatsappCliente = null,
   puedeEnviar,
+  excel = true,
   onEnviado,
 }: {
   embarqueId: string;
@@ -72,6 +73,8 @@ export function BotonesDocumento({
   correoCliente: string | null;
   whatsappCliente?: string | null;
   puedeEnviar: boolean;
+  /** Botón «Excel» con el mismo documento (formato de la proforma). La proforma de la VUCE tiene su propio Excel. */
+  excel?: boolean;
   onEnviado?: (texto: string) => void;
 }) {
   const [abierto, setAbierto] = useState(false);
@@ -92,6 +95,11 @@ export function BotonesDocumento({
       <a href={`${ruta}?descargar=1`} className={`${botonSecundarioClass} gap-2`} aria-label={`Descargar ${nombre} en PDF`}>
         <Download className="size-4" aria-hidden /> PDF
       </a>
+      {excel ? (
+        <a href={`${ruta}?formato=excel`} className={`${botonSecundarioClass} gap-2`} aria-label={`Descargar ${nombre} en Excel`}>
+          <FileSpreadsheet className="size-4" aria-hidden /> Excel
+        </a>
+      ) : null}
       {puedeEnviar ? (
         <button type="button" onClick={() => setAbierto(true)} className={`${botonSecundarioClass} gap-2`} aria-label={`Enviar ${nombre} al cliente`}>
           <Send className="size-4" aria-hidden /> Enviar

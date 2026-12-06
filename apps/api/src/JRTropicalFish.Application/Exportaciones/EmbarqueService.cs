@@ -35,6 +35,7 @@ public class EmbarqueService(
     IPrecioRepository precios,
     IConsecutivoRepository consecutivos,
     IGeneradorInformePdf generadorPdf,
+    IGeneradorInformeExcel generadorExcel,
     IAlmacenArchivos almacen,
     IServicioCorreo correo,
     IUsuarioActual usuario,
@@ -760,7 +761,7 @@ public class EmbarqueService(
         }
 
         var facturado = (await embarques.ObtenerAsync(id, ct))!;
-        var pdf = await GenerarAsync(facturado, TiposDocumentoEmbarque.Factura, ct);
+        var pdf = generadorPdf.Generar(await ModeloAsync(facturado, TiposDocumentoEmbarque.Factura, ct));
         await GuardarDocumentoAsync(facturado, TiposDocumentoEmbarque.Factura, numero!.Value.ToString(), pdf, ct);
         await auditoria.CambiosAsync(Entidad, id, [new CambioAuditado("Factura", null, numero.Value.ToString()), new CambioAuditado("Estado", e.Estado, EstadosEmbarque.Facturado)], ct);
         await SincronizarCrmAsync(facturado, ct);
@@ -771,7 +772,17 @@ public class EmbarqueService(
     /// PDF de un documento. La factura emitida se sirve tal como se guardó; antes de emitirla sale como
     /// borrador. La primera vez que se genera la preinvoice recibe su número (año-día).
     /// </summary>
-    public async Task<Resultado<InformePdf>> DocumentoAsync(Guid id, string tipo, AlcanceCrm alcance, CancellationToken ct = default)
+    public Task<Resultado<InformePdf>> DocumentoAsync(Guid id, string tipo, AlcanceCrm alcance, CancellationToken ct = default) =>
+        DocumentoAsync(id, tipo, alcance, excel: false, ct);
+
+    /// <summary>
+    /// El mismo documento en Excel, con el formato de la proforma (logo, título, cliente, tablas con encabezado azul y las
+    /// cifras como números). La factura emitida se arma de nuevo con los datos del embarque (el PDF guardado es el oficial).
+    /// </summary>
+    public Task<Resultado<InformePdf>> DocumentoExcelAsync(Guid id, string tipo, AlcanceCrm alcance, CancellationToken ct = default) =>
+        DocumentoAsync(id, tipo, alcance, excel: true, ct);
+
+    private async Task<Resultado<InformePdf>> DocumentoAsync(Guid id, string tipo, AlcanceCrm alcance, bool excel, CancellationToken ct)
     {
         if (await Visible(id, alcance, ct) is not { } e)
         {
@@ -783,7 +794,7 @@ public class EmbarqueService(
             return Error.NoEncontrado("El documento no existe.");
         }
 
-        if (tipo == TiposDocumentoEmbarque.Factura && e.FacturaNumero is { } numero
+        if (!excel && tipo == TiposDocumentoEmbarque.Factura && e.FacturaNumero is { } numero
             && (await embarques.DocumentosAsync(id, ct)).FirstOrDefault(d => d.Tipo == TiposDocumentoEmbarque.Factura) is { } guardado
             && await almacen.DescargarAsync(guardado.ArchivoClave, ct) is { } archivo)
         {
@@ -804,9 +815,10 @@ public class EmbarqueService(
             e = (await embarques.ObtenerAsync(id, ct))!;
         }
 
-        var bytes = await GenerarAsync(e, tipo, ct);
+        var modelo = await ModeloAsync(e, tipo, ct);
+        var bytes = excel ? generadorExcel.Generar(modelo) : generadorPdf.Generar(modelo);
         var numeroArchivo = tipo == TiposDocumentoEmbarque.SolicitudAunap ? (await aunap.TramitesAsync(e.Id, ct))?.ProformaNumero : null;
-        return new InformePdf(bytes, NombreArchivo(e, tipo, numeroArchivo));
+        return new InformePdf(bytes, NombreArchivo(e, tipo, numeroArchivo, excel ? ".xlsx" : ".pdf"));
     }
 
     /// <summary>Envía un documento por correo (al email del cliente si no se indica otro) y deja registro.</summary>
@@ -932,7 +944,7 @@ public class EmbarqueService(
             reclamos);
     }
 
-    private async Task<byte[]> GenerarAsync(EmbarqueFila e, string tipo, CancellationToken ct)
+    private async Task<InformeModelo> ModeloAsync(EmbarqueFila e, string tipo, CancellationToken ct)
     {
         var detalle = await DetalleAsync(e, ct);
         var empresa = await configuracion.DatosEmpresaAsync(ct);
@@ -944,7 +956,7 @@ public class EmbarqueService(
             Aunap = TiposDocumentoEmbarque.Autoridades.Contains(tipo) ? await aunap.MapaAsync(ct) : new Dictionary<Guid, ProductoAunapFila>(),
             Tramites = TiposDocumentoEmbarque.Autoridades.Contains(tipo) ? await aunap.TramitesAsync(e.Id, ct) : null,
         };
-        return generadorPdf.Generar(DocumentosEmbarque.Construir(tipo, datos));
+        return DocumentosEmbarque.Construir(tipo, datos);
     }
 
     /// <summary>
@@ -1140,6 +1152,6 @@ public class EmbarqueService(
         _ => "Balance",
     };
 
-    private static string NombreArchivo(EmbarqueFila e, string tipo, string? numero) =>
-        DetectorTipoArchivo.SanearNombre($"{NombreDocumentoIngles(tipo)} {numero ?? NumeroDocumento(e, tipo)} {e.ClienteNombre}.pdf");
+    private static string NombreArchivo(EmbarqueFila e, string tipo, string? numero, string extension = ".pdf") =>
+        DetectorTipoArchivo.SanearNombre($"{NombreDocumentoIngles(tipo)} {numero ?? NumeroDocumento(e, tipo)} {e.ClienteNombre}{extension}");
 }

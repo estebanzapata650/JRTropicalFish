@@ -156,7 +156,7 @@ function Proforma({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <BotonesDocumento embarqueId={e.id} tipo="solicitud_aunap" correoCliente={null} puedeEnviar={false} />
+            <BotonesDocumento embarqueId={e.id} tipo="solicitud_aunap" correoCliente={null} puedeEnviar={false} excel={false} />
             {/* Especies y cantidades reales; el valor unitario va en blanco para diligenciarlo en la VUCE. */}
             <a
               href={`/archivos/exportaciones/${e.id}/proforma-excel`}

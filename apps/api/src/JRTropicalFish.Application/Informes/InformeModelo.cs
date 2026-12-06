@@ -30,6 +30,12 @@ public record InformeModelo(
     /// los generó). La numeración de páginas se mantiene.
     /// </summary>
     public string? Pie { get; init; }
+
+    /// <summary>
+    /// Cultura con que el modelo escribe las cifras ("es-CO": 2.000,50). Nulo = en-US (2,000.50), la de los documentos en
+    /// inglés. El Excel la usa para convertir el texto en números sin confundir el separador de miles con el decimal.
+    /// </summary>
+    public string? Cultura { get; init; }
 }
 
 public abstract record SeccionInforme(string Titulo);
