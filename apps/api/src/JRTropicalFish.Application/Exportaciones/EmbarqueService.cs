@@ -922,6 +922,7 @@ public class EmbarqueService(
         var cliente = await clientes.ObtenerAsync(e.ClienteId, ct);
         var adiciones = await embarques.AdicionesAsync(e.Id, ct);
         var reclamos = await embarques.ReclamosAsync(e.Id, ct);
+        var pago = await pagos.ResumenAsync(e.VentaId, ct);
         var mapaAunap = await aunap.MapaAsync(ct);
         var codigosAunap = lineas.Select(l => l.ProductoId)
             .Concat(adiciones.Select(a => a.ProductoId))
@@ -933,15 +934,18 @@ public class EmbarqueService(
             e, tarifas, cargos, estimadas, reales, lineas, empaque,
             await embarques.DocumentosAsync(e.Id, ct),
             await embarques.EnviosAsync(e.Id, ct),
-            ReglasEmbarque.Calcular(e, tarifas, cargos, estimadas, reales, lineas, empaque, tipos, reclamos),
+            ReglasEmbarque.Calcular(e, tarifas, cargos, estimadas, reales, lineas, empaque, tipos, reclamos, pago),
             cliente?.Email,
             cliente?.TelefonoWhatsapp,
             adiciones,
             await PedidoDelEmbarqueAsync(e, ct),
-            await pagos.ResumenAsync(e.VentaId, ct),
+            pago,
             codigosAunap,
             await OrdenCargueAsync(e, lineas, adiciones, ct),
-            reclamos);
+            reclamos,
+            await pagos.ListarAsync(e.VentaId, ct),
+            await pagos.CreditosAsync(e.VentaId, ct),
+            await pagos.CreditosDisponiblesAsync(e.VentaId, ct));
     }
 
     private async Task<InformeModelo> ModeloAsync(EmbarqueFila e, string tipo, CancellationToken ct)

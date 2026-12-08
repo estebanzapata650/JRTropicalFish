@@ -24,6 +24,7 @@ import {
 } from "@/lib/estilos";
 import { SelectorProducto } from "../../inventario/comun";
 import { guardarEmbarqueAction, guardarLineasEmbarqueAction } from "../actions";
+import { CreditosDisponibles } from "../../crm/ventas/PagosVenta";
 import {
   Aviso,
   BotonesDocumento,
@@ -55,6 +56,8 @@ export function PasoPreinvoice({
   cajas,
   editable,
   puedeGestionar,
+  puedePagos,
+  hoy,
 }: {
   d: EmbarqueDetalle;
   productos: ProductoOpcion[];
@@ -62,7 +65,10 @@ export function PasoPreinvoice({
   cajas: TipoCaja[];
   editable: boolean;
   puedeGestionar: boolean;
+  puedePagos: boolean;
+  hoy: string;
 }) {
+  const router = useRouter();
   const p = d.calculos.preinvoice;
   const [aviso, setAviso] = useState<string | null>(null);
   const puede = editable && puedeGestionar;
@@ -134,13 +140,32 @@ export function PasoPreinvoice({
               total: p.awbEstimado,
             },
             { concepto: "Total preinvoice", total: p.total, fuerte: true },
+            ...(p.creditoAplicado > 0
+              ? [
+                  { concepto: "Anticipo (50 % peces + 100 % AWB)", total: p.anticipoPeces + p.anticipoAwb },
+                  { concepto: "Saldo a favor de un pedido anterior", total: p.creditoAplicado, negativo: true },
+                ]
+              : []),
             {
-              concepto: "Anticipo (50 % peces + 100 % AWB)",
+              concepto: p.creditoAplicado > 0 ? "Anticipo a pedir" : "Anticipo (50 % peces + 100 % AWB)",
               total: p.anticipo,
               fuerte: true,
             },
           ]}
         />
+        {puedePagos && d.pago && d.pago.saldo > 0 && d.creditosDisponibles?.length ? (
+          <CreditosDisponibles
+            ventaId={d.embarque.ventaId}
+            disponibles={d.creditosDisponibles}
+            saldo={d.pago.saldo}
+            moneda={d.pago.moneda}
+            hoy={hoy}
+            onAplicado={() => {
+              setAviso("Saldo a favor aplicado: el anticipo de la preinvoice y el balance se actualizaron.");
+              router.refresh();
+            }}
+          />
+        ) : null}
         <BotonesDocumento
           embarqueId={d.embarque.id}
           tipo="preinvoice"

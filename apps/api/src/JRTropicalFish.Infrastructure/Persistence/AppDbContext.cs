@@ -36,6 +36,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Oportunidad> Oportunidades => Set<Oportunidad>();
     public DbSet<Venta> Ventas => Set<Venta>();
     public DbSet<VentaPago> VentaPagos => Set<VentaPago>();
+
+    public DbSet<VentaCredito> VentaCreditos => Set<VentaCredito>();
     public DbSet<TrackingVuelo> TrackingVuelos => Set<TrackingVuelo>();
     public DbSet<Tarea> Tareas => Set<Tarea>();
     public DbSet<MetaComercial> MetasComerciales => Set<MetaComercial>();
@@ -971,6 +973,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasOne<Venta>().WithMany().HasForeignKey(e => e.VentaId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<VentaCredito>(entity =>
+        {
+            entity.ToTable("venta_creditos", t => t.HasCheckConstraint("ck_venta_creditos_valores", "monto > 0 AND venta_origen_id <> venta_destino_id"));
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Monto).HasPrecision(14, 2);
+            entity.Property(e => e.RegistradoPor).HasMaxLength(200);
+            entity.HasIndex(e => e.VentaOrigenId);
+            entity.HasIndex(e => e.VentaDestinoId);
+            entity.HasOne<Venta>().WithMany().HasForeignKey(e => e.VentaOrigenId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Venta>().WithMany().HasForeignKey(e => e.VentaDestinoId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<Venta>(entity =>
         {
             entity.ToTable("ventas", t =>
@@ -980,7 +994,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_ventas_moneda", EnLista("moneda", Monedas.Todos));
                 t.HasCheckConstraint("ck_ventas_estado_pago", EnLista("estado_pago", EstadosPago.Todos));
                 t.HasCheckConstraint("ck_ventas_estado_preparacion", EnLista("estado_preparacion", EstadosPreparacion.Todos));
-                t.HasCheckConstraint("ck_ventas_montos", "total >= 0 AND total_cajas >= 0");
+                t.HasCheckConstraint("ck_ventas_montos", "total >= 0 AND total_cajas >= 0 AND nota_credito >= 0");
                 // USD exige TRM; COP no lleva TRM (total_cop = total).
                 t.HasCheckConstraint("ck_ventas_trm", "(moneda = 'USD') = (trm IS NOT NULL AND trm > 0)");
             });
@@ -990,6 +1004,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(e => e.TipoVenta).HasMaxLength(30).IsRequired();
             entity.Property(e => e.Moneda).HasMaxLength(3).IsRequired();
             entity.Property(e => e.Total).HasPrecision(14, 2);
+            entity.Property(e => e.NotaCredito).HasPrecision(14, 2).HasDefaultValue(0m);
             entity.Property(e => e.Trm).HasPrecision(12, 2);
             entity.Property(e => e.TotalCop).HasPrecision(18, 2)
                 .HasComputedColumnSql("round(total * coalesce(trm, 1), 2)", stored: true);

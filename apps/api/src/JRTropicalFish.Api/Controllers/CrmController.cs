@@ -185,6 +185,18 @@ public class VentasController(VentaService service, IUsuarioActual usuario) : Cr
     public async Task<IActionResult> EliminarPago(Guid id, Guid pagoId, [FromServices] PagoVentaService pagos, CancellationToken ct) =>
         (await pagos.EliminarAsync(id, pagoId, Alcance, ct)).ARespuesta();
 
+    /// <summary>Aplica a esta venta saldo a favor de otra venta del cliente (la nota crédito dejó pagado de más).</summary>
+    [HttpPost("{id:guid}/creditos")]
+    [RequierePermiso(Permisos.VentasGestionar)]
+    public async Task<IActionResult> AplicarCredito(
+        Guid id, AplicarCreditoRequest request, [FromServices] PagoVentaService pagos, CancellationToken ct) =>
+        (await pagos.AplicarCreditoAsync(id, request, Alcance, ct)).ARespuesta();
+
+    [HttpDelete("{id:guid}/creditos/{creditoId:guid}")]
+    [RequierePermiso(Permisos.VentasGestionar)]
+    public async Task<IActionResult> QuitarCredito(Guid id, Guid creditoId, [FromServices] PagoVentaService pagos, CancellationToken ct) =>
+        (await pagos.QuitarCreditoAsync(id, creditoId, Alcance, ct)).ARespuesta();
+
     /// <summary>Qué se elimina con la venta (cotización, pedido, embarque, peces que vuelven a bodega) y si se puede.</summary>
     [HttpGet("{id:guid}/eliminacion")]
     [RequierePermiso(Permisos.VentasEliminar)]

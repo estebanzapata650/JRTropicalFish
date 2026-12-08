@@ -97,6 +97,12 @@ public class Venta : EntidadBase
 
     public decimal Total { get; set; }
 
+    /// <summary>
+    /// Nota crédito de la factura (DOA + reclamos), la lleva el embarque. Lo que el cliente debe es <see cref="Total"/> menos
+    /// esto: el estado de pago y el saldo se miden contra ese neto.
+    /// </summary>
+    public decimal NotaCredito { get; set; }
+
     /// <summary>TRM del día de la venta; obligatoria si la moneda es USD. Fija el valor en COP.</summary>
     public decimal? Trm { get; set; }
 
@@ -297,6 +303,23 @@ public class VentaPago : EntidadBase
     public string? Referencia { get; set; }
 
     public string? Notas { get; set; }
+
+    public string? RegistradoPor { get; set; }
+}
+
+/// <summary>
+/// Saldo a favor del cliente llevado a otra venta suya: cuando la nota crédito deja pagado de más una venta, ese excedente se
+/// aplica como pago a su siguiente pedido. Para la venta de origen cuenta como devuelto; para la de destino, como recibido.
+/// </summary>
+public class VentaCredito : EntidadBase
+{
+    public Guid VentaOrigenId { get; set; }
+
+    public Guid VentaDestinoId { get; set; }
+
+    public DateOnly Fecha { get; set; }
+
+    public decimal Monto { get; set; }
 
     public string? RegistradoPor { get; set; }
 }

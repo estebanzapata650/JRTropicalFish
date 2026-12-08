@@ -25,7 +25,7 @@ hace el picking y el despacho de stock contra las mismas líneas (ver [`inventar
 | 4 Empaque | Bodega registra caja por caja: especie, tipo de bolsa, bolsas × peces | **Packing list** |
 | 5 Factura | Cajas reales por tipo, valor real del AWB; **emitir** | **Invoice** (formato JRCH o V2 según el cliente) |
 | 6 DOA y nota crédito | Muertos que reporta el cliente por fila: DOA + ADD + FINAL | **Credit note** (`12187-01`) |
-| 7 Balance | Anticipo recibido | **Balance** (factura − nota crédito − anticipo) |
+| 8 Balance | Los **pagos de la venta** (abonos y saldo a favor entre pedidos), registrados ahí mismo o en Ventas → «Pagos» (2026-12-08) | **Balance** (factura − nota crédito − cada abono ± crédito entre pedidos) |
 
 Cada documento se ve, se descarga o **se envía por correo** al cliente (PDF adjunto; queda registro). Con el
 proveedor de correo `Disco` (desarrollo) el correo y el PDF se guardan en disco, no salen a internet.
@@ -121,7 +121,7 @@ los cargos. Las especies de la preinvoice muestran su **código AUNAP** (o «Sin
     Factura → DOA y balance) y qué hay que hacer en la etapa actual.
 - **Emitir factura** exige estar empacado, AWB y su valor, y cajas reales. Asigna el siguiente número (consecutivo
   `FACT`, arrancó en 12187 para seguir el Excel), guarda el PDF en el almacén y **no cambia más**: después solo
-  se editan el anticipo, las notas y el DOA.
+  se editan las notas, el DOA y los reclamos (los pagos van en el balance).
 - La factura actualiza la **venta** (total USD, cajas, aerolínea, AWB) y su **tracking** (n.º de factura, FOB =
   peces − descuento, flete = AWB, cajas). El DOA actualiza el tracking (DOA = nota crédito, n.º de nota crédito).
 - Un comercial sin `crm:ver-todo` solo ve sus embarques.

@@ -154,4 +154,13 @@ public interface IPagoVentaRepository
     Task RecalcularAsync(Guid ventaId, CancellationToken ct = default);
 
     Task<IReadOnlyList<VentaPagoPendiente>> PendientesAsync(Guid? comercialId, DateOnly hasta, CancellationToken ct = default);
+
+    Task<IReadOnlyList<CreditoVentaFila>> CreditosAsync(Guid ventaId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<CreditoDisponible>> CreditosDisponiblesAsync(Guid ventaId, CancellationToken ct = default);
+
+    /// <returns>El motivo si la base lo rechazó (saldo cambiado entre tanto); null si quedó aplicado.</returns>
+    Task<string?> AplicarCreditoAsync(VentaCredito credito, CancellationToken ct = default);
+
+    Task QuitarCreditoAsync(Guid creditoId, Guid ventaId, CancellationToken ct = default);
 }

@@ -6,6 +6,7 @@ import type { ClienteExportacion, Configuracion, EmbarqueDetalle } from "@/lib/e
 import { opcionesProducto } from "@/lib/inventario";
 import { PERMISOS } from "@/lib/permisos";
 import { exigirPermiso } from "@/lib/usuario-actual";
+import { hoyNegocio } from "@/lib/formato";
 import { FichaEmbarque } from "./FichaEmbarque";
 
 export const metadata: Metadata = { title: "Embarque de exportación" };
@@ -45,6 +46,8 @@ export default async function EmbarquePage({ params }: { params: Promise<{ id: s
       puedeConfigurar={permisos.includes(PERMISOS.EXPORTACIONES_CONFIGURAR)}
       verInventario={permisos.includes(PERMISOS.INVENTARIO_LEER)}
       puedeReservar={permisos.includes(PERMISOS.PEDIDOS_DESPACHAR)}
+      puedePagos={permisos.includes(PERMISOS.VENTAS_GESTIONAR)}
+      hoy={hoyNegocio()}
     />
   );
 }

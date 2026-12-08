@@ -1,4 +1,5 @@
 using System.Globalization;
+using JRTropicalFish.Application.Crm;
 using JRTropicalFish.Domain.Exportaciones;
 
 namespace JRTropicalFish.Application.Exportaciones;
@@ -218,8 +219,8 @@ public static class ReglasEmbarque
         return null;
     }
 
-    public static CalculoBalance Balance(CalculoFactura factura, CalculoNotaCredito nota, decimal anticipo) =>
-        new(factura.Total, nota.Total, anticipo);
+    public static CalculoBalance Balance(CalculoFactura factura, CalculoNotaCredito nota, PagoVentaResumen? pagos) =>
+        new(factura.Total, nota.Total, pagos?.Pagado ?? 0, pagos?.CreditoRecibido ?? 0, pagos?.CreditoTrasladado ?? 0);
 
     /// <summary>Todos los cálculos del embarque de una vez (ficha y PDF usan los mismos números).</summary>
     public static CalculosEmbarque Calcular(
@@ -231,14 +232,18 @@ public static class ReglasEmbarque
         IReadOnlyList<EmbarqueLineaFila> lineas,
         IReadOnlyList<EmbarqueEmpaqueFila> empaque,
         IReadOnlyDictionary<Guid, TipoCajaFila> tipos,
-        IReadOnlyList<EmbarqueReclamoFila>? reclamos = null)
+        IReadOnlyList<EmbarqueReclamoFila>? reclamos = null,
+        PagoVentaResumen? pagos = null)
     {
         var fleteEstimado = Flete(estimadas, tipos, tarifas);
-        var preinvoice = Preinvoice(lineas, e.DescuentoPeces, estimadas, tipos, cargos, fleteEstimado.Total);
+        var preinvoice = Preinvoice(lineas, e.DescuentoPeces, estimadas, tipos, cargos, fleteEstimado.Total) with
+        {
+            CreditoAplicado = pagos?.CreditoRecibido ?? 0,
+        };
         var cajasFactura = reales.Any(c => c.Cantidad > 0) ? reales : estimadas;
         var factura = Factura(empaque, e.DescuentoPeces, cajasFactura, tipos, cargos, e.AwbValor, Flete(cajasFactura, tipos, tarifas).Total);
         var nota = NotaCredito(empaque, e.DescuentoPeces, reclamos);
-        return new CalculosEmbarque(preinvoice, fleteEstimado, OrdenCargue(lineas), factura, nota, Balance(factura, nota, e.AnticipoRecibido));
+        return new CalculosEmbarque(preinvoice, fleteEstimado, OrdenCargue(lineas), factura, nota, Balance(factura, nota, pagos));
     }
 
     // --- Validaciones ---

@@ -9,14 +9,51 @@ namespace JRTropicalFish.Application.Crm;
 public sealed record PagoVentaFila(
     Guid Id, DateOnly Fecha, decimal Monto, decimal? Trm, string? Referencia, string? Notas, string? RegistradoPor, DateTime CreadoEn);
 
-/// <summary>Lo recibido frente al total de la venta.</summary>
+/// <summary>
+/// Lo recibido frente a lo que el cliente debe. <see cref="Total"/> es la factura (o la preinvoice); lo que debe es
+/// <see cref="Neto"/> = total − nota crédito. Lo recibido son los abonos más el crédito traído de otras ventas del cliente,
+/// menos el que se llevó a otras.
+/// </summary>
 public sealed record PagoVentaResumen(
-    Guid VentaId, string VentaCodigo, string Moneda, decimal Total, decimal Pagado, string EstadoPago, int Abonos)
+    Guid VentaId,
+    string VentaCodigo,
+    string Moneda,
+    Guid ClienteId,
+    decimal Total,
+    decimal NotaCredito,
+    decimal Pagado,
+    decimal CreditoRecibido,
+    decimal CreditoTrasladado,
+    string EstadoPago,
+    int Abonos)
 {
-    public decimal Saldo => Math.Max(Total - Pagado, 0);
+    public decimal Neto => Total - NotaCredito;
+
+    public decimal Recibido => Pagado + CreditoRecibido - CreditoTrasladado;
+
+    /// <summary>Lo que falta por pagar.</summary>
+    public decimal Saldo => Math.Max(Neto - Recibido, 0);
+
+    /// <summary>Lo pagado de más (por la nota crédito): queda como crédito para el próximo pedido del cliente.</summary>
+    public decimal AFavor => Math.Max(Recibido - Neto, 0);
 }
 
-public sealed record PagosVenta(PagoVentaResumen Resumen, IReadOnlyList<PagoVentaFila> Pagos);
+/// <summary>Crédito recibido de otra venta del cliente (<paramref name="Recibido"/>) o llevado a otra.</summary>
+public sealed record CreditoVentaFila(
+    Guid Id, DateOnly Fecha, decimal Monto, bool Recibido, Guid OtraVentaId, string OtraVentaCodigo, string? OtraFactura,
+    string? RegistradoPor, DateTime CreadoEn);
+
+/// <summary>Saldo a favor que el cliente tiene en otra venta, disponible para aplicar.</summary>
+public sealed record CreditoDisponible(Guid VentaId, string VentaCodigo, string? Factura, string Moneda, decimal Disponible);
+
+public sealed record PagosVenta(
+    PagoVentaResumen Resumen,
+    IReadOnlyList<PagoVentaFila> Pagos,
+    IReadOnlyList<CreditoVentaFila> Creditos,
+    IReadOnlyList<CreditoDisponible> Disponibles);
+
+/// <summary>Lleva saldo a favor de la venta <paramref name="OrigenVentaId"/> a esta.</summary>
+public sealed record AplicarCreditoRequest(Guid OrigenVentaId, decimal Monto, DateOnly? Fecha);
 
 /// <param name="Trm">Obligatoria si la venta es en USD: la del día en que llegó el dinero.</param>
 public sealed record RegistrarPagoRequest(DateOnly? Fecha, decimal Monto, decimal? Trm, string? Referencia, string? Notas);
@@ -59,7 +96,109 @@ public class PagoVentaService(
             return NoExiste();
         }
 
-        return new PagosVenta((await pagos.ResumenAsync(ventaId, ct))!, await pagos.ListarAsync(ventaId, ct));
+        return await DatosAsync(ventaId, ct);
+    }
+
+    /// <summary>Todo lo de pagos de una venta: resumen, abonos, créditos y saldo a favor disponible en otras ventas del cliente.</summary>
+    public async Task<PagosVenta> DatosAsync(Guid ventaId, CancellationToken ct = default) =>
+        new((await pagos.ResumenAsync(ventaId, ct))!, await pagos.ListarAsync(ventaId, ct), await pagos.CreditosAsync(ventaId, ct),
+            await pagos.CreditosDisponiblesAsync(ventaId, ct));
+
+    /// <summary>
+    /// Aplica a esta venta saldo a favor de otra venta del mismo cliente (la nota crédito dejó pagado de más). Cuenta como pago
+    /// aquí y como devuelto allá; las dos recalculan su estado de pago y queda en el historial de ambas.
+    /// </summary>
+    public async Task<Resultado<PagosVenta>> AplicarCreditoAsync(Guid ventaId, AplicarCreditoRequest r, AlcanceCrm alcance, CancellationToken ct = default)
+    {
+        if (!await VisibleAsync(ventaId, alcance, ct) || await pagos.ResumenAsync(ventaId, ct) is not { } destino)
+        {
+            return NoExiste();
+        }
+
+        var disponible = (await pagos.CreditosDisponiblesAsync(ventaId, ct)).FirstOrDefault(d => d.VentaId == r.OrigenVentaId);
+        var fecha = r.Fecha ?? reloj.Hoy;
+        if (ValidarCredito(destino, disponible, r.Monto, fecha, reloj.Hoy) is { } error)
+        {
+            return error;
+        }
+
+        var origen = (await pagos.ResumenAsync(r.OrigenVentaId, ct))!;
+        var falla = await pagos.AplicarCreditoAsync(
+            new VentaCredito
+            {
+                VentaOrigenId = r.OrigenVentaId, VentaDestinoId = ventaId, Fecha = fecha, Monto = r.Monto,
+                RegistradoPor = usuario.Nombre, CreadoEn = reloj.AhoraUtc,
+            },
+            ct);
+        if (falla is not null)
+        {
+            return Error.Validacion(falla);
+        }
+
+        var texto = Dinero(destino.Moneda, r.Monto);
+        await AuditarCreditoAsync(ventaId, destino, $"{texto} de {origen.VentaCodigo}", null, ct);
+        await AuditarCreditoAsync(r.OrigenVentaId, origen, $"{texto} llevado a {destino.VentaCodigo}", null, ct);
+        return await DatosAsync(ventaId, ct);
+    }
+
+    public async Task<Resultado<PagosVenta>> QuitarCreditoAsync(Guid ventaId, Guid creditoId, AlcanceCrm alcance, CancellationToken ct = default)
+    {
+        if (!await VisibleAsync(ventaId, alcance, ct) || await pagos.ResumenAsync(ventaId, ct) is not { } resumen)
+        {
+            return NoExiste();
+        }
+
+        if ((await pagos.CreditosAsync(ventaId, ct)).FirstOrDefault(c => c.Id == creditoId) is not { } credito)
+        {
+            return Error.NoEncontrado("El crédito no existe.");
+        }
+
+        var otra = (await pagos.ResumenAsync(credito.OtraVentaId, ct))!;
+        await pagos.QuitarCreditoAsync(creditoId, ventaId, ct);
+        var texto = Dinero(resumen.Moneda, credito.Monto);
+        await AuditarCreditoAsync(ventaId, resumen, null, $"{texto} {(credito.Recibido ? "de" : "llevado a")} {otra.VentaCodigo}", ct);
+        await AuditarCreditoAsync(credito.OtraVentaId, otra, null, $"{texto} {(credito.Recibido ? "llevado a" : "de")} {resumen.VentaCodigo}", ct);
+        return await DatosAsync(ventaId, ct);
+    }
+
+    /// <summary>Reglas de un crédito aplicado. Puras para poder probarlas.</summary>
+    public static Error? ValidarCredito(PagoVentaResumen destino, CreditoDisponible? disponible, decimal monto, DateOnly fecha, DateOnly hoy)
+    {
+        if (disponible is null)
+        {
+            return Error.Validacion("Esa venta no tiene saldo a favor del cliente para aplicar.");
+        }
+
+        if (fecha > hoy)
+        {
+            return Error.Validacion("La fecha no puede ser futura.");
+        }
+
+        if (monto <= 0)
+        {
+            return Error.Validacion("El monto debe ser mayor que cero.");
+        }
+
+        if (monto > disponible.Disponible + 0.005m)
+        {
+            return Error.Validacion($"{disponible.VentaCodigo} tiene {Dinero(disponible.Moneda, disponible.Disponible)} a favor del cliente.");
+        }
+
+        return monto > destino.Saldo + 0.005m
+            ? Error.Validacion($"El monto supera el saldo por pagar de {destino.VentaCodigo} ({Dinero(destino.Moneda, destino.Saldo)}).")
+            : null;
+    }
+
+    private async Task AuditarCreditoAsync(Guid ventaId, PagoVentaResumen antes, string? nuevo, string? anterior, CancellationToken ct)
+    {
+        var despues = (await pagos.ResumenAsync(ventaId, ct))!;
+        await auditoria.CambiosAsync(
+            VentaService.Entidad, ventaId,
+            [
+                new CambioAuditado("Crédito", anterior, nuevo ?? "Quitado"),
+                .. antes.EstadoPago == despues.EstadoPago ? [] : new[] { new CambioAuditado("EstadoPago", antes.EstadoPago, despues.EstadoPago) },
+            ],
+            ct);
     }
 
     public async Task<Resultado<PagosVenta>> RegistrarAsync(Guid ventaId, RegistrarPagoRequest r, AlcanceCrm alcance, CancellationToken ct = default)
@@ -98,7 +237,7 @@ public class PagoVentaService(
                 .. resumen.EstadoPago == despues.EstadoPago ? [] : new[] { new CambioAuditado("EstadoPago", resumen.EstadoPago, despues.EstadoPago) },
             ],
             ct);
-        return new PagosVenta(despues, await pagos.ListarAsync(ventaId, ct));
+        return await DatosAsync(ventaId, ct);
     }
 
     public async Task<Resultado<PagosVenta>> EliminarAsync(Guid ventaId, Guid pagoId, AlcanceCrm alcance, CancellationToken ct = default)
@@ -122,7 +261,7 @@ public class PagoVentaService(
                 .. resumen.EstadoPago == despues.EstadoPago ? [] : new[] { new CambioAuditado("EstadoPago", resumen.EstadoPago, despues.EstadoPago) },
             ],
             ct);
-        return new PagosVenta(despues, await pagos.ListarAsync(ventaId, ct));
+        return await DatosAsync(ventaId, ct);
     }
 
     /// <summary>Ventas sin pagar del todo que ya están en bodega, despachadas o con vuelo en los próximos días.</summary>

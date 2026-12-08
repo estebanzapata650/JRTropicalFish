@@ -230,6 +230,8 @@ export type Calculos = {
     cajasSugeridas: number;
     anticipoPeces: number;
     anticipoAwb: number;
+    /** Saldo a favor de un pedido anterior aplicado a esta venta: se descuenta del anticipo. */
+    creditoAplicado: number;
     anticipo: number;
   };
   flete: {
@@ -258,7 +260,8 @@ export type Calculos = {
     descuento: number;
     total: number;
   };
-  balance: { factura: number; notaCredito: number; anticipo: number; saldo: number };
+  /** Factura − nota crédito − lo recibido (abonos + crédito traído − crédito llevado), como en el CRM. */
+  balance: { factura: number; notaCredito: number; abonos: number; creditoRecibido: number; creditoTrasladado: number; recibido: number; saldo: number };
 };
 
 export type Envio = {
@@ -403,6 +406,9 @@ export type EmbarqueDetalle = {
   /** Orden de cargue armada por bodega (pedido + adiciones). */
   cargue: OrdenCargue | null;
   reclamos: ReclamoEmbarque[] | null;
+  abonos: import("./crm").PagoVenta[] | null;
+  creditos: import("./crm").CreditoVenta[] | null;
+  creditosDisponibles: import("./crm").CreditoDisponible[] | null;
 };
 
 export type FilaCargue = {

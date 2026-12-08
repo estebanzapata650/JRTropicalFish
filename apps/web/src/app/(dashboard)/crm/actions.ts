@@ -101,6 +101,19 @@ export async function eliminarPagoAction(ventaId: string, pagoId: string) {
   return r;
 }
 
+/** Aplica a la venta saldo a favor de otra venta del mismo cliente (la nota crédito dejó pagado de más). */
+export async function aplicarCreditoAction(ventaId: string, datos: Cuerpo) {
+  const r = await ejecutar(`/api/v1/crm/ventas/${ventaId}/creditos`, "POST", datos, "No se pudo aplicar el saldo a favor.");
+  if (r.ok) for (const ruta of ["/inventario", "/exportaciones"]) revalidatePath(ruta, "layout");
+  return r;
+}
+
+export async function quitarCreditoAction(ventaId: string, creditoId: string) {
+  const r = await ejecutar(`/api/v1/crm/ventas/${ventaId}/creditos/${creditoId}`, "DELETE", undefined, "No se pudo quitar el crédito.");
+  if (r.ok) for (const ruta of ["/inventario", "/exportaciones"]) revalidatePath(ruta, "layout");
+  return r;
+}
+
 /** Elimina la venta con su pedido y embarque (lo despachado vuelve a bodega). Pide motivo y contraseña. */
 export async function eliminarVentaAction(id: string, motivo: string, password: string) {
   const r = await ejecutar(`/api/v1/crm/ventas/${id}/eliminar`, "POST", { motivo, password }, "No se pudo eliminar la venta.");

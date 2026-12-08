@@ -374,4 +374,14 @@ public sealed class CrmEnMemoria :
 
     Task<IReadOnlyList<VentaPagoPendiente>> IPagoVentaRepository.PendientesAsync(Guid? comercialId, DateOnly hasta, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<VentaPagoPendiente>>([]);
+
+    Task<IReadOnlyList<CreditoVentaFila>> IPagoVentaRepository.CreditosAsync(Guid ventaId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<CreditoVentaFila>>([]);
+
+    Task<IReadOnlyList<CreditoDisponible>> IPagoVentaRepository.CreditosDisponiblesAsync(Guid ventaId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<CreditoDisponible>>([]);
+
+    Task<string?> IPagoVentaRepository.AplicarCreditoAsync(VentaCredito credito, CancellationToken ct) => Task.FromResult<string?>(null);
+
+    Task IPagoVentaRepository.QuitarCreditoAsync(Guid creditoId, Guid ventaId, CancellationToken ct) => Task.CompletedTask;
 }

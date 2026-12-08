@@ -138,6 +138,15 @@ El cliente aprueba la preinvoice y muchas veces paga días después, antes del d
   en cuanto el embarque queda confirmado pasa al **total de la preinvoice** (especies + AWB estimado + cargos), que es lo que
   el cliente paga, y se mantiene al día si cambian los cargos o las cajas (`sp_embarque_total_preinvoice`). Al emitir la
   factura, el total pasa a ser el de la factura.
+- **Lo que el cliente debe = total − nota crédito** (2026-12-08): el embarque lleva la nota crédito a `ventas.nota_credito`
+  (`sp_embarque_sincronizar_crm`, que además recalcula el estado de pago). El estado, el saldo, el aviso de despacho y el
+  dashboard se miden contra ese neto. Lo recibido = abonos + crédito traído − crédito llevado (`fn_venta_recibido`).
+- **Saldo a favor → próximo pedido**: si la nota crédito deja una venta pagada de más, ese excedente es crédito del cliente.
+  Se aplica desde los pagos de otra venta suya (misma moneda) con «Aplicar»: `venta_creditos` (origen → destino),
+  `sp_venta_credito_aplicar` bloquea las dos ventas y valida el disponible y el saldo (`JR005`). Cuenta como pago en el
+  destino (el anticipo de su preinvoice baja en lo aplicado) y como devuelto en el origen; se puede quitar; queda en el
+  historial de las dos. El balance del embarque lista cada abono y cada crédito.
+- El campo `embarques.anticipo_recibido` quedó **obsoleto**: el balance ya no lo usa (sale de los abonos).
 
 ### Eliminar una venta (2026-12-02)
 

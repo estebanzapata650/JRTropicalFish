@@ -82,7 +82,11 @@ public static class DocumentosEmbarque
                 Compacta = true,
             },
             new SeccionTabla("Advance payment", ["Concept", "Value"],
-                [Fila("50% fishes value", Usd(p.AnticipoPeces)), Fila("100% AWB value", Usd(p.AnticipoAwb))], [3, 1])
+                [
+                    Fila("50% fishes value", Usd(p.AnticipoPeces)), Fila("100% AWB value", Usd(p.AnticipoAwb)),
+                    .. p.CreditoAplicado > 0 ? [Fila("Credit balance from previous order", Usd(-p.CreditoAplicado))] : Array.Empty<IReadOnlyList<string>>(),
+                ],
+                [3, 1])
             {
                 Alineaciones = [I, D],
                 Totales = [Fila("TOTAL ADVANCE", Usd(p.Anticipo))],
@@ -297,15 +301,41 @@ public static class DocumentosEmbarque
         }
 
         filas.Add(Fila("Subtotal", Usd(b.Factura - b.NotaCredito)));
-        filas.Add(Fila("Advance payment", Usd(-b.Anticipo)));
+
+        // Lo recibido, como en el CRM: cada abono y el saldo a favor traído de (o llevado a) otros pedidos del cliente.
+        foreach (var p in d.Detalle.Abonos ?? [])
+        {
+            var referencia = string.IsNullOrWhiteSpace(p.Referencia) ? "" : $" ({p.Referencia})";
+            filas.Add(Fila($"Payment received {p.Fecha.ToString("MMM d, yyyy", Ingles)}{referencia}", Usd(-p.Monto)));
+        }
+
+        foreach (var c in d.Detalle.Creditos ?? [])
+        {
+            var origen = c.OtraFactura is { } f ? $"invoice {f}" : c.OtraVentaCodigo;
+            filas.Add(c.Recibido
+                ? Fila($"Credit balance from {origen}", Usd(-c.Monto))
+                : Fila($"Credit balance applied to {origen}", Usd(c.Monto)));
+        }
+
+        if (d.Detalle.Abonos is not { Count: > 0 } && d.Detalle.Creditos is not { Count: > 0 })
+        {
+            filas.Add(Fila("Payments received", Usd(0)));
+        }
+
         var aFavor = b.Saldo >= 0 ? $"BALANCE IN FAVOR OF {d.Empresa.RazonSocial}" : $"BALANCE IN FAVOR OF {e.ClienteNombre}";
-        return Documento(d, "BALANCE", $"Invoice {e.FacturaNumero?.ToString() ?? e.Codigo}",
-        [
+        var secciones = new List<SeccionInforme>
+        {
             Encabezado(d, "Invoice N°", e.FacturaNumero?.ToString() ?? "Draft", e.FacturaFecha),
             new SeccionTabla("", ["Concept", "Value"], filas, [4, 1]) { Alineaciones = [I, D], Totales = [Fila(aFavor, Usd(Math.Abs(b.Saldo)))] },
-            DatosBancarios(d.Empresa),
-            Firma(d.Empresa),
-        ]);
+        };
+        if (b.Saldo < -0.005m)
+        {
+            secciones.Add(new SeccionTexto("", $"The balance in your favor ({Usd(-b.Saldo)} USD) will be credited to your next order."));
+        }
+
+        secciones.Add(DatosBancarios(d.Empresa));
+        secciones.Add(Firma(d.Empresa));
+        return Documento(d, "BALANCE", $"Invoice {e.FacturaNumero?.ToString() ?? e.Codigo}", secciones);
     }
 
     // --- Documentos para autoridades: siempre desde lo real, con el código y el nombre de la Resolución AUNAP ---

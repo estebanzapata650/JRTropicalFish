@@ -209,7 +209,10 @@ public sealed record EmbarqueDetalle(
     JRTropicalFish.Application.Crm.PagoVentaResumen? Pago = null,
     IReadOnlyDictionary<Guid, string>? CodigosAunap = null,
     OrdenCargue? Cargue = null,
-    IReadOnlyList<EmbarqueReclamoFila>? Reclamos = null);
+    IReadOnlyList<EmbarqueReclamoFila>? Reclamos = null,
+    IReadOnlyList<JRTropicalFish.Application.Crm.PagoVentaFila>? Abonos = null,
+    IReadOnlyList<JRTropicalFish.Application.Crm.CreditoVentaFila>? Creditos = null,
+    IReadOnlyList<JRTropicalFish.Application.Crm.CreditoDisponible>? CreditosDisponibles = null);
 
 /// <summary>El pedido de cliente del embarque visto desde exportaciones: cuánto despachó bodega (total y por especie).</summary>
 public sealed record PedidoDelEmbarque(
@@ -303,7 +306,10 @@ public sealed record CalculoPreinvoice(
     decimal AnticipoPeces,
     decimal AnticipoAwb)
 {
-    public decimal Anticipo => AnticipoPeces + AnticipoAwb;
+    /// <summary>Saldo a favor de un pedido anterior del cliente ya aplicado a esta venta: se descuenta del anticipo.</summary>
+    public decimal CreditoAplicado { get; init; }
+
+    public decimal Anticipo => Math.Max(0, AnticipoPeces + AnticipoAwb - CreditoAplicado);
 }
 
 public sealed record PesoCajas(string Descripcion, int Cajas, decimal KgPorCaja)
@@ -388,10 +394,16 @@ public sealed record EmbarqueReclamoFila(
 /// <param name="PrecioFacturado">El precio de una fila del empaque de esa especie (con el que se facturó).</param>
 public sealed record CrearReclamoRequest(Guid ProductoId, Guid MotivoId, int Peces, decimal PrecioFacturado, decimal PrecioNuevo, string? Nota);
 
-public sealed record CalculoBalance(decimal Factura, decimal NotaCredito, decimal Anticipo)
+/// <summary>
+/// Balance con el cliente: factura − nota crédito − lo recibido. Lo recibido sale de la venta en el CRM: los abonos, más el
+/// saldo a favor traído de pedidos anteriores, menos el que se llevó de esta venta a otros pedidos.
+/// </summary>
+public sealed record CalculoBalance(decimal Factura, decimal NotaCredito, decimal Abonos, decimal CreditoRecibido, decimal CreditoTrasladado)
 {
+    public decimal Recibido => Abonos + CreditoRecibido - CreditoTrasladado;
+
     /// <summary>Saldo a favor de JR (positivo) o del cliente (negativo).</summary>
-    public decimal Saldo => Factura - NotaCredito - Anticipo;
+    public decimal Saldo => Factura - NotaCredito - Recibido;
 }
 
 public sealed record CalculosEmbarque(

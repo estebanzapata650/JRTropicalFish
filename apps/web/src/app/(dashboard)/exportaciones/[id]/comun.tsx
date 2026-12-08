@@ -337,9 +337,10 @@ export function EtapaEmbarque({
         <p className={`text-sm ${pago.estadoPago === "pagado" ? "text-texto" : "rounded-md bg-advertencia-fondo px-3 py-2 text-advertencia-texto"}`}>
           <span className="font-medium">Pago:</span> {pago.estadoPago === "pagado" ? "pagado" : pago.estadoPago === "anticipo" ? "anticipo" : "pendiente"}
           {" · "}
-          {pago.moneda} {pago.pagado.toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} de{" "}
-          {pago.total.toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          {pago.estadoPago !== "pagado" ? " recibidos. No bloquea el despacho: confirma con gerencia antes del vuelo y registra el pago en Ventas → «Pagos»." : ""}
+          {pago.moneda} {pago.recibido.toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} de{" "}
+          {pago.neto.toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {pago.notaCredito > 0 ? " (factura − nota crédito)" : ""}
+          {pago.estadoPago !== "pagado" ? " recibidos. No bloquea el despacho: confirma con gerencia antes del vuelo y registra el pago en «8 Balance» o en Ventas → «Pagos»." : " recibidos."}
         </p>
       ) : null}
       {bodegaTermino ? (

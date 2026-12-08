@@ -421,4 +421,31 @@ public class PagoVentaRepository(PostgresConnectionFactory conexiones) : Reposit
     public Task<IReadOnlyList<VentaPagoPendiente>> PendientesAsync(Guid? comercialId, DateOnly hasta, CancellationToken ct = default) =>
         ListarAsync<VentaPagoPendiente>(
             "SELECT * FROM fn_ventas_pago_pendiente(@ComercialId::uuid, @Hasta::date)", new { ComercialId = comercialId, Hasta = hasta }, ct);
+
+    public Task<IReadOnlyList<CreditoVentaFila>> CreditosAsync(Guid ventaId, CancellationToken ct = default) =>
+        ListarAsync<CreditoVentaFila>("SELECT * FROM fn_venta_creditos(@Id::uuid)", new { Id = ventaId }, ct);
+
+    public Task<IReadOnlyList<CreditoDisponible>> CreditosDisponiblesAsync(Guid ventaId, CancellationToken ct = default) =>
+        ListarAsync<CreditoDisponible>("SELECT * FROM fn_venta_creditos_disponibles(@Id::uuid)", new { Id = ventaId }, ct);
+
+    public async Task<string?> AplicarCreditoAsync(VentaCredito c, CancellationToken ct = default)
+    {
+        try
+        {
+            await EjecutarAsync(
+                """
+                CALL sp_venta_credito_aplicar(@Id::uuid, @VentaOrigenId::uuid, @VentaDestinoId::uuid, @Fecha::date, @Monto::numeric,
+                                              @RegistradoPor::text, @CreadoEn::timestamptz)
+                """,
+                new { c.Id, c.VentaOrigenId, c.VentaDestinoId, c.Fecha, c.Monto, c.RegistradoPor, c.CreadoEn }, ct);
+            return null;
+        }
+        catch (PostgresException ex) when (ex.SqlState == "JR005")
+        {
+            return ex.MessageText;
+        }
+    }
+
+    public Task QuitarCreditoAsync(Guid creditoId, Guid ventaId, CancellationToken ct = default) =>
+        EjecutarAsync("CALL sp_venta_credito_quitar(@Id::uuid, @VentaId::uuid)", new { Id = creditoId, VentaId = ventaId }, ct);
 }

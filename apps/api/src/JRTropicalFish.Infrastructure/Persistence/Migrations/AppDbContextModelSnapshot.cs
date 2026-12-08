@@ -1422,6 +1422,13 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("no_guia_awb");
 
+                    b.Property<decimal>("NotaCredito")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("nota_credito");
+
                     b.Property<string>("Notas")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
@@ -1498,13 +1505,65 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_ventas_moneda", "moneda IN ('USD', 'COP')");
 
-                            t.HasCheckConstraint("ck_ventas_montos", "total >= 0 AND total_cajas >= 0");
+                            t.HasCheckConstraint("ck_ventas_montos", "total >= 0 AND total_cajas >= 0 AND nota_credito >= 0");
 
                             t.HasCheckConstraint("ck_ventas_origen", "origen_canal IN ('b2b_directo', 'web_ecommerce', 'whatsapp_directo', 'mostrador_bodega')");
 
                             t.HasCheckConstraint("ck_ventas_tipo_venta", "tipo_venta IN ('exportacion', 'nacional')");
 
                             t.HasCheckConstraint("ck_ventas_trm", "(moneda = 'USD') = (trm IS NOT NULL AND trm > 0)");
+                        });
+                });
+
+            modelBuilder.Entity("JRTropicalFish.Domain.Crm.VentaCredito", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("monto");
+
+                    b.Property<string>("RegistradoPor")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("registrado_por");
+
+                    b.Property<Guid>("VentaDestinoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("venta_destino_id");
+
+                    b.Property<Guid>("VentaOrigenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("venta_origen_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_venta_creditos");
+
+                    b.HasIndex("VentaDestinoId")
+                        .HasDatabaseName("ix_venta_creditos_venta_destino_id");
+
+                    b.HasIndex("VentaOrigenId")
+                        .HasDatabaseName("ix_venta_creditos_venta_origen_id");
+
+                    b.ToTable("venta_creditos", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_venta_creditos_valores", "monto > 0 AND venta_origen_id <> venta_destino_id");
                         });
                 });
 
@@ -5766,6 +5825,23 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasForeignKey("OportunidadId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_ventas_oportunidades_oportunidad_id");
+                });
+
+            modelBuilder.Entity("JRTropicalFish.Domain.Crm.VentaCredito", b =>
+                {
+                    b.HasOne("JRTropicalFish.Domain.Crm.Venta", null)
+                        .WithMany()
+                        .HasForeignKey("VentaDestinoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_venta_creditos_ventas_venta_destino_id");
+
+                    b.HasOne("JRTropicalFish.Domain.Crm.Venta", null)
+                        .WithMany()
+                        .HasForeignKey("VentaOrigenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_venta_creditos_ventas_venta_origen_id");
                 });
 
             modelBuilder.Entity("JRTropicalFish.Domain.Crm.VentaPago", b =>

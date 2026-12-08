@@ -114,6 +114,8 @@ export function FichaEmbarque({
   puedeConfigurar,
   verInventario,
   puedeReservar,
+  puedePagos,
+  hoy,
 }: {
   d: EmbarqueDetalle;
   cajas: TipoCaja[];
@@ -129,6 +131,10 @@ export function FichaEmbarque({
   verInventario: boolean;
   /** pedidos:despachar: reserva acuarios desde la orden de cargue. */
   puedeReservar: boolean;
+  /** ventas:gestionar: registra abonos y aplica saldo a favor del cliente (balance y preinvoice). */
+  puedePagos: boolean;
+  /** Hoy de negocio (Bogotá), para la fecha de los pagos. */
+  hoy: string;
 }) {
   const router = useRouter();
   const e = d.embarque;
@@ -350,6 +356,8 @@ export function FichaEmbarque({
           cajas={cajas}
           editable={editable}
           puedeGestionar={puedeGestionar}
+          puedePagos={puedePagos && e.estado !== "cancelado"}
+          hoy={hoy}
         />
       ) : null}
       {paso === "aunap" ? (
@@ -399,7 +407,7 @@ export function FichaEmbarque({
         />
       ) : null}
       {paso === "balance" ? (
-        <PasoBalance d={d} puede={puedeGestionar && e.estado !== "cancelado"} />
+        <PasoBalance d={d} puedeGestionar={puedeGestionar && e.estado !== "cancelado"} puedePagos={puedePagos && e.estado !== "cancelado"} hoy={hoy} />
       ) : null}
 
       {d.envios.length > 0 ? (

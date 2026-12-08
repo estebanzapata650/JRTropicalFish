@@ -464,17 +464,43 @@ export type ListadoDisponibilidad = {
   filas: DisponibilidadFila[];
 };
 
-/** Lo recibido de una venta frente a su total (los abonos calculan el estado de pago). */
+/**
+ * Lo recibido de una venta frente a lo que el cliente debe: `neto` = total (factura) − nota crédito. `recibido` = abonos +
+ * crédito traído de otras ventas − crédito llevado a otras. `aFavor` es lo pagado de más (crédito para el próximo pedido).
+ */
 export type PagoVentaResumen = {
   ventaId: string;
   ventaCodigo: string;
   moneda: string;
+  clienteId: string;
   total: number;
+  notaCredito: number;
   pagado: number;
+  creditoRecibido: number;
+  creditoTrasladado: number;
   estadoPago: string;
   abonos: number;
+  neto: number;
+  recibido: number;
   saldo: number;
+  aFavor: number;
 };
+
+/** Saldo a favor traído de otra venta del cliente (`recibido`) o llevado a otra. */
+export type CreditoVenta = {
+  id: string;
+  fecha: string;
+  monto: number;
+  recibido: boolean;
+  otraVentaId: string;
+  otraVentaCodigo: string;
+  otraFactura: string | null;
+  registradoPor: string | null;
+  creadoEn: string;
+};
+
+/** Saldo a favor que el cliente tiene en otra venta, para aplicar. */
+export type CreditoDisponible = { ventaId: string; ventaCodigo: string; factura: string | null; moneda: string; disponible: number };
 
 export type PagoVenta = {
   id: string;
@@ -487,7 +513,7 @@ export type PagoVenta = {
   creadoEn: string;
 };
 
-export type PagosVenta = { resumen: PagoVentaResumen; pagos: PagoVenta[] };
+export type PagosVenta = { resumen: PagoVentaResumen; pagos: PagoVenta[]; creditos: CreditoVenta[]; disponibles: CreditoDisponible[] };
 
 export type VentaPagoPendiente = {
   ventaId: string;

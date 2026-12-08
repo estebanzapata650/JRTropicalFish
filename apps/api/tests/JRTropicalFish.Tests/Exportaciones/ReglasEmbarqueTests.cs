@@ -75,13 +75,31 @@ public class ReglasEmbarqueTests
     }
 
     [Fact]
-    public void Balance_es_factura_menos_nota_credito_menos_anticipo()
+    public void Balance_es_factura_menos_nota_credito_menos_lo_recibido_en_el_crm()
     {
         var empaque = Empaque12186();
         var f = ReglasEmbarque.Factura(empaque, 0m, [new CajaCantidad(Doble.Id, 21)], Tipos, [HeatPack], 3244.40m, 0m);
-        var b = ReglasEmbarque.Balance(f, ReglasEmbarque.NotaCredito(empaque, 0m), anticipo: 6015.53m);
+        var pagos = new JRTropicalFish.Application.Crm.PagoVentaResumen(
+            Guid.NewGuid(), "VTA-900", "USD", Guid.NewGuid(), 7963.05m, 335.22m, 6015.53m, 100m, 0m, "anticipo", 1);
+        var b = ReglasEmbarque.Balance(f, ReglasEmbarque.NotaCredito(empaque, 0m), pagos);
 
-        Assert.Equal(7963.05m - 335.22m - 6015.53m, b.Saldo);
+        // Abonos 6.015,53 + 100 de crédito de un pedido anterior.
+        Assert.Equal(6115.53m, b.Recibido);
+        Assert.Equal(7963.05m - 335.22m - 6115.53m, b.Saldo);
+
+        // Sin pagos registrados el balance es la factura menos la nota crédito.
+        Assert.Equal(7963.05m - 335.22m, ReglasEmbarque.Balance(f, ReglasEmbarque.NotaCredito(empaque, 0m), null).Saldo);
+    }
+
+    [Fact]
+    public void El_credito_de_un_pedido_anterior_se_descuenta_del_anticipo_de_la_preinvoice()
+    {
+        var lineas = new[] { Linea(1, "CO125", 1200, 0.7m, 1m) };
+        var p = ReglasEmbarque.Preinvoice(lineas, 0m, [], Tipos, [], awbEstimado: 500m);
+
+        Assert.Equal(420m + 500m, p.Anticipo);
+        Assert.Equal(920m - 120m, (p with { CreditoAplicado = 120m }).Anticipo);
+        Assert.Equal(0m, (p with { CreditoAplicado = 2000m }).Anticipo);
     }
 
     [Fact]

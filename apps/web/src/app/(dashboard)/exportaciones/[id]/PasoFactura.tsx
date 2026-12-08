@@ -11,6 +11,7 @@ import { fecha } from "@/lib/formato";
 import { facturarEmbarqueAction, guardarDoaAction, guardarEmbarqueAction } from "../actions";
 import { Aviso, BotonesDocumento, DiferenciasPreinvoice, ResumenTotales, cuerpoBase, filasCargo, numero } from "./comun";
 import { Reclamos } from "./Reclamos";
+import { PanelPagos } from "../../crm/ventas/PagosVenta";
 
 /** Paso 5: cajas reales, valor real del AWB y emisión de la factura (número y PDF que no cambian). */
 export function PasoFactura({ d, cajas, editable, puedeGestionar }: { d: EmbarqueDetalle; cajas: TipoCaja[]; editable: boolean; puedeGestionar: boolean }) {
@@ -251,56 +252,58 @@ export function PasoDoa({ d, puede }: { d: EmbarqueDetalle; puede: boolean }) {
   );
 }
 
-/** Paso 7: balance con el cliente (factura − nota crédito − anticipo). */
-export function PasoBalance({ d, puede }: { d: EmbarqueDetalle; puede: boolean }) {
-  const router = useRouter();
+/**
+ * Paso 8: balance con el cliente = factura − nota crédito − lo recibido. Lo recibido sale de la venta en el CRM (los abonos y
+ * el saldo a favor traído de pedidos anteriores o llevado a otros): se registra aquí mismo o en Ventas → «Pagos».
+ */
+export function PasoBalance({ d, puedeGestionar, puedePagos, hoy }: { d: EmbarqueDetalle; puedeGestionar: boolean; puedePagos: boolean; hoy: string }) {
   const b = d.calculos.balance;
-  const [anticipo, setAnticipo] = useState(String(d.embarque.anticipoRecibido || ""));
   const [aviso, setAviso] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
+  const filas = [
+    { concepto: `Factura ${d.embarque.facturaNumero ?? "(borrador)"}`, total: b.factura },
+    ...(b.notaCredito > 0 ? [{ concepto: `Nota crédito ${d.embarque.facturaNumero ?? ""}-01`, total: b.notaCredito, negativo: true }] : []),
+    ...(d.abonos ?? []).map((p) => ({
+      concepto: `Abono ${fecha(p.fecha)}`,
+      detalle: p.referencia ?? undefined,
+      total: p.monto,
+      negativo: true,
+    })),
+    ...(d.creditos ?? []).map((c) => ({
+      concepto: c.recibido ? `Saldo a favor de ${c.otraFactura ? `la factura ${c.otraFactura}` : c.otraVentaCodigo}` : `Saldo a favor llevado a ${c.otraVentaCodigo}`,
+      total: c.monto,
+      negativo: c.recibido,
+    })),
+    ...((d.abonos ?? []).length === 0 && (d.creditos ?? []).length === 0 ? [{ concepto: "Pagos recibidos", total: 0, negativo: true }] : []),
+    { concepto: b.saldo >= 0 ? "Saldo a favor de JR" : "Saldo a favor del cliente", total: Math.abs(b.saldo), fuerte: true },
+  ];
 
   return (
     <div className="flex flex-col gap-5">
       <Aviso texto={aviso} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <ResumenTotales
-          filas={[
-            { concepto: `Factura ${d.embarque.facturaNumero ?? "(borrador)"}`, total: b.factura },
-            ...(b.notaCredito > 0 ? [{ concepto: "Nota crédito", total: b.notaCredito, negativo: true }] : []),
-            { concepto: "Anticipo recibido", total: b.anticipo, negativo: true },
-            { concepto: b.saldo >= 0 ? "Saldo a favor de JR" : "Saldo a favor del cliente", total: Math.abs(b.saldo), fuerte: true },
-          ]}
-        />
         <div className="flex flex-col gap-3">
-          <Campo label="Anticipo recibido (USD)" htmlFor="anticipo" hint={`Pedido en la preinvoice: ${usd(d.calculos.preinvoice.anticipo)}.`}>
-            <input id="anticipo" type="number" inputMode="decimal" min={0} step="0.01" disabled={!puede} value={anticipo} onChange={(ev) => setAnticipo(ev.target.value)} className={inputClass} />
-          </Campo>
-          {puede ? (
-            <button
-              type="button"
-              disabled={guardando}
-              onClick={() =>
-                iniciar(async () => {
-                  const r = await guardarEmbarqueAction(d.embarque.id, { ...cuerpoBase(d), anticipoRecibido: numero(anticipo) ?? 0 });
-                  if (r.error) {
-                    setError(r.error);
-                    return;
-                  }
-                  setError(null);
-                  setAviso("Anticipo guardado.");
-                  router.refresh();
-                })
-              }
-              className={`${botonSecundarioClass} w-fit`}
-            >
-              Guardar anticipo
-            </button>
+          <ResumenTotales filas={filas} />
+          {b.saldo < -0.005 ? (
+            <p className="rounded-md bg-exito-fondo px-3 py-2 text-sm text-exito-texto">
+              El cliente pagó {usd(-b.saldo)} de más. Ese saldo a favor se aplica como pago en su próximo pedido (en la preinvoice o
+              el balance de ese embarque).
+            </p>
           ) : null}
-          {error ? <p className="text-sm text-peligro">{error}</p> : null}
         </div>
+        <section aria-labelledby="titulo-pagos-balance" className="flex flex-col gap-3">
+          <h2 id="titulo-pagos-balance" className="text-base font-semibold text-texto">
+            Pagos de la venta
+          </h2>
+          <PanelPagos
+            ventaId={d.embarque.ventaId}
+            clienteNombre={d.embarque.clienteNombre}
+            trmSugerida={null}
+            puedeRegistrar={puedePagos}
+            hoy={hoy}
+          />
+        </section>
       </div>
-      <BotonesDocumento embarqueId={d.embarque.id} tipo="balance" correoCliente={d.clienteEmail} whatsappCliente={d.clienteWhatsapp} puedeEnviar={puede} onEnviado={setAviso} />
+      <BotonesDocumento embarqueId={d.embarque.id} tipo="balance" correoCliente={d.clienteEmail} whatsappCliente={d.clienteWhatsapp} puedeEnviar={puedeGestionar} onEnviado={setAviso} />
     </div>
   );
 }
