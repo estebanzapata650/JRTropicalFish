@@ -52,6 +52,12 @@ function Chip({ tono, icono, children }: { tono: Tono; icono: ReactNode; childre
 
 const icono = "size-3.5";
 
+/** «Sábado 12 de dic.» */
+function diaLargo(iso: string) {
+  const t = new Date(`${iso}T12:00:00`).toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "short" }).replace(",", "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 function lunesDe(iso: string) {
   const dia = new Date(`${iso}T12:00:00Z`).getUTCDay();
   return sumarDias(iso, -((dia + 6) % 7));
@@ -264,8 +270,14 @@ export function PlanificadorCliente({ plan }: { plan: PlanSemanal }) {
   const [llegada, setLlegada] = useState<PlanLlegada | null>(null);
   const llegadasDe = (fecha: string) => plan.porLlegar.filter((l) => l.fecha === fecha);
   const hayLlegadasSemana = dias.some((d) => llegadasDe(d).length > 0);
-  // Fuera de la fila de la semana: sin fecha o atrasadas (fecha antes del lunes).
-  const otrasLlegadas = plan.porLlegar.filter((l) => l.fecha === null || !dias.includes(l.fecha));
+  const domingoSiguiente = sumarDias(plan.lunes, 13);
+  /** Cuándo llega, en palabras: atrasado, sin fecha, esta semana o la siguiente. */
+  const cuando = (l: PlanLlegada) =>
+    l.fecha === null
+      ? { texto: "Sin fecha", tono: "text-texto" }
+      : l.fecha < plan.lunes
+        ? { texto: `${fechaCorta(l.fecha)} · atrasado`, tono: "text-peligro" }
+        : { texto: `${diaLargo(l.fecha)}${l.fecha > dias[6] ? " · semana siguiente" : ""}`, tono: "text-texto" };
 
   const responsables = useMemo(() => {
     const mapa = new Map<string, string>();
@@ -482,28 +494,35 @@ export function PlanificadorCliente({ plan }: { plan: PlanSemanal }) {
         </table>
       </div>
 
-      {otrasLlegadas.length > 0 && (
+      {plan.porLlegar.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="flex items-center gap-2 text-base font-semibold text-texto">
-            <PackageOpen className="size-5" aria-hidden /> Por llegar sin fecha o atrasados
+            <PackageOpen className="size-5" aria-hidden /> Llegadas de las dos semanas
+            <span className="text-sm font-normal text-texto-suave">
+              ({fechaCorta(plan.lunes)} al {fechaCorta(domingoSiguiente)})
+            </span>
           </h2>
           <ul className="flex flex-col gap-2">
-            {otrasLlegadas.map((l) => (
-              <li key={l.pedidoId}>
-                <button
-                  type="button"
-                  onClick={() => setLlegada(l)}
-                  className="flex w-full flex-col gap-0.5 rounded-lg border border-borde bg-superficie p-3 text-left text-sm hover:bg-superficie-alterna sm:flex-row sm:items-center sm:gap-3"
-                >
-                  <span className={`font-semibold ${l.fecha ? "text-peligro" : "text-texto"}`}>
-                    {l.fecha ? `${fechaCorta(l.fecha)} · atrasado` : "Sin fecha"}
-                  </span>
-                  <span className="text-texto">
-                    Llega {l.procedencia} · {l.pedidoCodigo} · {l.proveedor} · {num(l.peces, 0)} peces
-                  </span>
-                </button>
-              </li>
-            ))}
+            {plan.porLlegar.map((l) => {
+              const c = cuando(l);
+              return (
+                <li key={l.pedidoId}>
+                  <button
+                    type="button"
+                    onClick={() => setLlegada(l)}
+                    aria-label={`Ver lo que llega de ${l.procedencia}, pedido ${l.pedidoCodigo}`}
+                    className="flex w-full flex-col gap-0.5 rounded-lg border border-borde bg-superficie p-3 text-left text-sm hover:bg-superficie-alterna sm:flex-row sm:items-center sm:gap-3"
+                  >
+                    <span className={`font-semibold sm:w-60 sm:shrink-0 ${c.tono}`}>{c.texto}</span>
+                    <span className="font-semibold text-texto">Llega {l.procedencia}</span>
+                    <span className="text-texto-suave">
+                      {num(l.peces, 0)} peces · {l.lineas.length} {l.lineas.length === 1 ? "especie" : "especies"} · {l.pedidoCodigo} ·{" "}
+                      {l.proveedor}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

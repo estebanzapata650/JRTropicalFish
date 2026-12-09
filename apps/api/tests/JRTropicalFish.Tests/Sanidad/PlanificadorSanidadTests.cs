@@ -176,4 +176,22 @@ public class PlanificadorSanidadTests
     [Fact]
     public void Sin_centro_de_acopio_la_procedencia_es_el_proveedor() =>
         Assert.Equal("Kamihata", PlanificadorSanidad.Procedencia([null, " "], "Kamihata"));
+
+    [Fact]
+    public void Se_ven_las_llegadas_de_esta_semana_y_la_siguiente()
+    {
+        CompraPendienteFila Pedido(string codigo, DateOnly? llegada) => new(
+            Guid.NewGuid(), codigo, Guid.NewGuid(), "Proveedor", Lunes, llegada, "enviado",
+            Guid.NewGuid(), "CC240", "Pterophyllum altum", "Leticia", 100, 0);
+        var compras = new[]
+        {
+            Pedido("PP-1", Lunes.AddDays(-3)), Pedido("PP-2", Lunes.AddDays(5)), Pedido("PP-3", Lunes.AddDays(13)),
+            Pedido("PP-4", Lunes.AddDays(14)), Pedido("PP-5", null),
+        };
+
+        var codigos = PlanificadorSanidad.Calcular(Lunes, Lunes, Bogota(7, 8), 48, [AcuarioA12], [Existencia()], [], [], [], compras, [Dieta()])
+            .PorLlegar.Select(l => l.PedidoCodigo);
+
+        Assert.Equal(["PP-1", "PP-2", "PP-3", "PP-5"], codigos);
+    }
 }

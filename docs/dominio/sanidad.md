@@ -236,7 +236,8 @@ inventar dosis ni dietas:
 - **Retiro**: los días entre el fin del tratamiento y la liberación («no reservar»).
 - **Llegadas**: fila arriba de los acuarios con los pedidos a proveedor en camino por fecha estimada («Llega Leticia · 900
   peces»). La procedencia es el centro de acopio de sus especies (sin centro, el proveedor). Al tocarla se ve el pedido con
-  cada especie, su procedencia y los peces que faltan por llegar. Los sin fecha o atrasados van en una lista aparte.
+  cada especie, su procedencia y los peces que faltan por llegar. Debajo, «Llegadas de las dos semanas»: la semana que se ve y la siguiente,
+  más las atrasadas y las sin fecha; el PDF trae la misma lista.
 - Semanas: la actual y las 4 siguientes. Filtros por responsable, acuario y «solo con ayuno, medicación o vuelo».
   En el celular se elige el día; en escritorio se ve la semana con la columna del acuario fija.
 

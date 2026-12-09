@@ -266,7 +266,7 @@ public static class PlanificadorSanidad
         }
 
         var porLlegar = compras
-            .Where(c => c.Pendiente > 0 && (c.FechaEstimadaLlegada is null || c.FechaEstimadaLlegada <= domingo))
+            .Where(c => c.Pendiente > 0 && (c.FechaEstimadaLlegada is null || c.FechaEstimadaLlegada <= domingo.AddDays(7)))
             .GroupBy(c => c.PedidoId)
             .Select(g => new PlanLlegada(g.First().FechaEstimadaLlegada, g.Key, g.First().PedidoCodigo, g.First().ProveedorNombre,
                 g.First().Estado, Procedencia(g.Select(c => c.CentroNombre), g.First().ProveedorNombre), g.Sum(c => c.Pendiente),

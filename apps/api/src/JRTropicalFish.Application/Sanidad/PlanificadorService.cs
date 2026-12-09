@@ -71,7 +71,7 @@ public class PlanificadorService(
         };
         if (plan.PorLlegar.Count > 0)
         {
-            secciones.Add(new SeccionTabla("Por llegar", ["FECHA ESTIMADA", "PROCEDENCIA", "PEDIDO", "PROVEEDOR", "PECES", "ESPECIES"],
+            secciones.Add(new SeccionTabla("Por llegar (esta semana y la siguiente)", ["FECHA ESTIMADA", "PROCEDENCIA", "PEDIDO", "PROVEEDOR", "PECES", "ESPECIES"],
                 [.. plan.PorLlegar.Select(l => (IReadOnlyList<string>)
                 [
                     l.Fecha?.ToString("dd/MM/yyyy", Es) ?? "Sin fecha", l.Procedencia, l.PedidoCodigo, l.Proveedor, l.Peces.ToString("N0", Es),
