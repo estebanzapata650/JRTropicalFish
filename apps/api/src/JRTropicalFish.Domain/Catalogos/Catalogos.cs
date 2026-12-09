@@ -23,6 +23,9 @@ public class Producto : EntidadBase
 
     public Guid GrupoId { get; set; }
 
+    /// <summary>Zona de manejo de sanidad propia de la especie; nula = la de su grupo.</summary>
+    public Guid? ZonaId { get; set; }
+
     public required string Tipo { get; set; }
 
     public required string NombreCientifico { get; set; }

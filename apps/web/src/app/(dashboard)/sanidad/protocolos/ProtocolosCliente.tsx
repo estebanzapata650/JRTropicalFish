@@ -20,10 +20,12 @@ import {
   botonPrimarioClass,
   botonSecundarioClass,
   inputClass,
+  selectClass,
   textareaClass,
 } from "@/lib/estilos";
 import {
   ESTADOS_PROTOCOLO,
+  TIPOS_PROTOCOLO,
   fechaCorta,
   type Medicamento,
   type PasoProtocolo,
@@ -46,13 +48,14 @@ const tono = (e: string) =>
   e === "aprobado" ? "exito" : e === "borrador" ? "advertencia" : "neutro";
 
 const criterios = (p: Protocolo) =>
-  [p.productoCodigo, p.grupoNombre, p.centroNombre, p.cuencaNombre]
+  [p.enfermedadNombre, p.productoCodigo, p.grupoNombre, p.zonaNombre, p.centroNombre, p.cuencaNombre]
     .filter(Boolean)
     .join(" · ") || "Todas las especies";
 
 /**
- * Plantillas de cuarentena y profilaxis. Solo un protocolo aprobado (por el veterinario o gerencia) se sugiere
- * al recibir un lote; editar uno aprobado lo devuelve a borrador.
+ * Plantillas de cuarentena, tratamiento y fortalecimiento. Solo un protocolo preventivo aprobado (por el veterinario o
+ * gerencia) se sugiere al recibir un lote; editar uno aprobado lo devuelve a borrador. Un medicamento sin dosis impide
+ * aprobarlo.
  */
 export function ProtocolosCliente({
   protocolos,
@@ -61,6 +64,8 @@ export function ProtocolosCliente({
   grupos,
   cuencas,
   centros,
+  zonas,
+  enfermedades,
   gestionar,
   aprobar,
 }: {
@@ -70,11 +75,15 @@ export function ProtocolosCliente({
   grupos: Opcion[];
   cuencas: Opcion[];
   centros: Opcion[];
+  zonas: Opcion[];
+  enfermedades: Opcion[];
   gestionar: boolean;
   aprobar: boolean;
 }) {
   const [editando, setEditando] = useState<Protocolo | "nuevo" | null>(null);
   const [historial, setHistorial] = useState<Protocolo | null>(null);
+  const [tipo, setTipo] = useState("");
+  const visibles = protocolos.filter((p) => !tipo || p.tipo === tipo);
 
   return (
     <div className="flex flex-col gap-4">
@@ -93,6 +102,20 @@ export function ProtocolosCliente({
           ) : null
         }
       />
+      <div role="tablist" aria-label="Tipo de protocolo" className="flex gap-2 overflow-x-auto pb-1">
+        {[["", "Todos"], ...Object.entries(TIPOS_PROTOCOLO)].map(([v, t]) => (
+          <button
+            key={v || "todos"}
+            type="button"
+            role="tab"
+            aria-selected={tipo === v}
+            onClick={() => setTipo(v)}
+            className={`inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-sm font-medium ${tipo === v ? "border-acento bg-acento text-acento-texto" : "border-borde bg-superficie text-texto"}`}
+          >
+            {t} ({protocolos.filter((p) => !v || p.tipo === v).length})
+          </button>
+        ))}
+      </div>
       <TablaResponsive compactaEnMovil>
         <EncabezadoTabla>
           <tr>
@@ -111,7 +134,14 @@ export function ProtocolosCliente({
           </tr>
         </EncabezadoTabla>
         <tbody>
-          {protocolos.map((p) => (
+          {visibles.length === 0 ? (
+            <tr>
+              <td colSpan={6} className="px-3 py-6 text-center text-sm text-texto-suave">
+                No hay protocolos de este tipo.
+              </td>
+            </tr>
+          ) : null}
+          {visibles.map((p) => (
             <tr
               key={p.id}
               className="border-b border-borde align-top last:border-0"
@@ -119,7 +149,7 @@ export function ProtocolosCliente({
               <td className="px-3 py-2">
                 <span className="font-medium text-texto">{p.nombre}</span>
                 <span className="block text-xs text-texto-suave">
-                  {p.codigo} · {p.pasos} pasos
+                  {p.codigo} · {TIPOS_PROTOCOLO[p.tipo] ?? p.tipo} · {p.pasos} pasos
                 </span>
                 <span className="block text-xs text-texto-suave md:hidden">
                   {criterios(p)}
@@ -177,6 +207,8 @@ export function ProtocolosCliente({
             grupos={grupos}
             cuencas={cuencas}
             centros={centros}
+            zonas={zonas}
+            enfermedades={enfermedades}
             gestionar={gestionar}
             aprobar={aprobar}
             onListo={() => setEditando(null)}
@@ -206,6 +238,8 @@ function FormProtocolo({
   grupos,
   cuencas,
   centros,
+  zonas,
+  enfermedades,
   gestionar,
   aprobar,
   onListo,
@@ -216,6 +250,8 @@ function FormProtocolo({
   grupos: Opcion[];
   cuencas: Opcion[];
   centros: Opcion[];
+  zonas: Opcion[];
+  enfermedades: Opcion[];
   gestionar: boolean;
   aprobar: boolean;
   onListo: () => void;
@@ -231,6 +267,9 @@ function FormProtocolo({
     grupoId: p?.grupoId ?? "",
     centroAcopioId: p?.centroAcopioId ?? "",
     cuencaId: p?.cuencaId ?? "",
+    tipo: p?.tipo ?? "preventivo",
+    zonaId: p?.zonaId ?? "",
+    enfermedadId: p?.enfermedadId ?? "",
     diasCuarentena: p?.diasCuarentena ? String(p.diasCuarentena) : "",
     ayunoInicialHoras: String(p?.ayunoInicialHoras ?? 24),
   });
@@ -288,6 +327,9 @@ function FormProtocolo({
           diasCuarentena: f.diasCuarentena ? Number(f.diasCuarentena) : null,
           ayunoInicialHoras: Number(f.ayunoInicialHoras) || 0,
           pasos: (pasos ?? []).map(pasoParaApi),
+          tipo: f.tipo,
+          zonaId: f.zonaId || null,
+          enfermedadId: f.tipo === "tratamiento" ? f.enfermedadId || null : null,
         }),
       );
     });
@@ -342,6 +384,26 @@ function FormProtocolo({
             disabled={!editable}
           />
         </Campo>
+        <Campo label="Tipo" htmlFor="prt-tipo" hint="Sección de la medicación">
+          <select
+            id="prt-tipo"
+            className={selectClass}
+            value={f.tipo}
+            onChange={(e) => set({ tipo: e.target.value })}
+            disabled={!editable}
+          >
+            {Object.entries(TIPOS_PROTOCOLO).map(([v, t]) => (
+              <option key={v} value={v}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </Campo>
+        {f.tipo === "tratamiento"
+          ? select("prt-enfermedad", "Enfermedad", f.enfermedadId, enfermedades, (v) =>
+              set({ enfermedadId: v }),
+            )
+          : null}
         <Campo
           label="Días de cuarentena"
           htmlFor="prt-dias"
@@ -379,6 +441,9 @@ function FormProtocolo({
           f.productoId,
           productos,
           (v) => set({ productoId: v }),
+        )}
+        {select("prt-zona", "Zona de manejo", f.zonaId, zonas, (v) =>
+          set({ zonaId: v }),
         )}
         {select(
           "prt-centro",

@@ -73,7 +73,7 @@
 
 | ✔ | Qué | Módulo |
 |---|---|---|
-| ☐ | Planificador semanal (acuarios × lunes a domingo: alimentación, cambios de agua, medicación y ayunos proyectados) | Sanidad, fase 2 |
+| ☑ | Planificador semanal (acuarios × lunes a domingo: alimentación, cambios de agua, medicación y ayunos proyectados) | Sanidad, fase 2 |
 | ☐ | Importar el PDF de fichas técnicas (≈ 300 especies) | Sanidad, fase 2 |
 | ☐ | Inventario y costo de insumos (medicamentos, alimento) | Sanidad |
 | ☐ | Conteos físicos, ajustes con aprobación y PDFs | Inventario |

@@ -19,7 +19,11 @@ public class Area : CatalogoSimple;
 public class TipoContrato : CatalogoSimple;
 
 /// <summary>Grupo de productos del catálogo. El código es el prefijo del código de producto (AP, CO, TE…).</summary>
-public class GrupoProducto : CatalogoSimple;
+public class GrupoProducto : CatalogoSimple
+{
+    /// <summary>Zona de manejo de sanidad (EXPRESS-5) de las especies del grupo; la especie puede tener la suya.</summary>
+    public Guid? ZonaId { get; set; }
+}
 
 /// <summary>Cuenca de origen de un centro de acopio (Orinoco, Amazonas, Magdalena…).</summary>
 public class Cuenca : CatalogoSimple;

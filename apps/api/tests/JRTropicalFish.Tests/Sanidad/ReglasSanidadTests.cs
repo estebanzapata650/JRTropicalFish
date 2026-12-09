@@ -10,7 +10,8 @@ namespace JRTropicalFish.Tests.Sanidad;
 public class ReglasSanidadTests
 {
     private static MedicamentoFila Medicamento(string codigo, string unidad, string tipo, decimal cantidad, decimal baseDosis, int retiro = 0) =>
-        new(Guid.NewGuid(), codigo, codigo, null, null, unidad, tipo, cantidad, null, baseDosis, null, true, retiro, null, null, null, true, null);
+        new(Guid.NewGuid(), codigo, codigo, null, null, unidad, tipo, cantidad, null, baseDosis, null, true, retiro, null, null, null, true,
+            TiposProductoSanidad.AntiparasitarioInterno, null, null);
 
     [Fact]
     public void Dosis_por_volumen_es_proporcional_a_los_litros_como_en_los_reportes()
@@ -184,7 +185,8 @@ public class ReglasSanidadTests
         var grupo = Guid.NewGuid();
         var centro = Guid.NewGuid();
         ProtocoloFila Protocolo(string codigo, string estado, Guid? p = null, Guid? g = null, Guid? c = null) =>
-            new(Guid.NewGuid(), codigo, codigo, null, estado, p, null, g, null, c, null, null, null, 5, 24, null, null, 3);
+            new(Guid.NewGuid(), codigo, codigo, null, estado, p, null, g, null, c, null, null, null, 5, 24, null, null, 3,
+                TiposProtocolo.Preventivo, null, null, null, null);
 
         var general = Protocolo("PRT-001", EstadosProtocolo.Aprobado);
         var delCentro = Protocolo("PRT-002", EstadosProtocolo.Aprobado, c: centro);
@@ -223,5 +225,103 @@ public class ReglasSanidadTests
 
         Assert.Single(ReglasSanidad.Incompatibles([a, b, c]));
         Assert.Empty(ReglasSanidad.Incompatibles([a, c]));
+    }
+
+    // --- EXPRESS-5 ---
+
+    [Theory]
+    [InlineData(55, 1)]
+    [InlineData(65, 1.5)]
+    [InlineData(250, 5)]
+    [InlineData(10, 0.5)]
+    public void Factor_del_acuario_en_medidas_de_50_litros(decimal litros, decimal esperado) =>
+        Assert.Equal(esperado, ReglasSanidad.Factor(litros));
+
+    [Fact]
+    public void Sin_litraje_no_hay_factor_ni_medidas()
+    {
+        Assert.Null(ReglasSanidad.Factor(null));
+        Assert.Null(ReglasSanidad.Medidas("morado", TiposDosis.PorVolumen, 500, 80, UnidadesSanidad.Miligramo, null));
+    }
+
+    [Fact]
+    public void Medidas_del_kit_salen_de_la_dosis_por_50_litros()
+    {
+        // Metronidazol 500 mg/80 L → 1 medida (50 L) = 312,5 mg → redondeo de mg ≥ 10: 313 mg. Acuario de 75 L = x1,5.
+        Assert.Equal("Kit Morado × 1,5 medidas (1 medida = 313 mg)",
+            ReglasSanidad.Medidas("morado", TiposDosis.PorVolumen, 500, 80, UnidadesSanidad.Miligramo, 75));
+        Assert.Equal("Kit Café × 1 medida (medida pendiente del veterinario)",
+            ReglasSanidad.Medidas("cafe", TiposDosis.PorVolumen, null, 100, UnidadesSanidad.Mililitro, 50));
+        Assert.Null(ReglasSanidad.Medidas(null, TiposDosis.PorVolumen, 500, 80, UnidadesSanidad.Miligramo, 75));
+    }
+
+    [Fact]
+    public void Sin_dosis_no_se_calcula_ni_se_aprueba()
+    {
+        Assert.Null(ReglasSanidad.Dosis(TiposDosis.PorVolumen, null, 100, 80, UnidadesSanidad.Mililitro));
+        var sinDosis = Medicamento("AMONIO", UnidadesSanidad.Mililitro, TiposDosis.PorVolumen, 1, 100) with { DosisCantidad = null };
+        var prazi = Medicamento("PRAZI", UnidadesSanidad.Miligramo, TiposDosis.PorVolumen, 250, 100);
+        var medicamentos = new[] { sinDosis, prazi }.ToDictionary(m => m.Id);
+        PasoRequest[] pasos = [new(1, AccionesSanidad.Medicar, sinDosis.Id, null, null), new(1, AccionesSanidad.Medicar, prazi.Id, null, null)];
+
+        Assert.Equal(["AMONIO"], ReglasSanidad.SinDosis(pasos, medicamentos));
+        Assert.Null(ReglasSanidad.Aplicaciones(pasos, medicamentos, new DateOnly(2026, 12, 1), 80)[0].Cantidad);
+    }
+
+    [Fact]
+    public void La_seccion_sale_del_tipo_de_producto()
+    {
+        Assert.Equal(SeccionesMedicacion.Fortalecimiento, ReglasSanidad.Seccion(TiposProductoSanidad.Probiotico));
+        Assert.Equal(SeccionesMedicacion.Tratamientos, ReglasSanidad.Seccion(TiposProductoSanidad.AntiparasitarioInterno));
+        Assert.Equal(SeccionesMedicacion.Preventiva, ReglasSanidad.Seccion(TiposProductoSanidad.Antifungico));
+        Assert.Equal(SeccionesMedicacion.AguaEmpaque, ReglasSanidad.Seccion(TiposProductoSanidad.Sedante));
+    }
+
+    [Fact]
+    public void La_zona_cuenta_al_sugerir_y_solo_se_sugieren_preventivos()
+    {
+        var producto = Guid.NewGuid();
+        var grupo = Guid.NewGuid();
+        var roja = Guid.NewGuid();
+        ProtocoloFila Protocolo(string codigo, Guid? zona = null, Guid? g = null, string tipo = TiposProtocolo.Preventivo) =>
+            new(Guid.NewGuid(), codigo, codigo, null, EstadosProtocolo.Aprobado, null, null, g, null, null, null, null, null, 5, 24, null, null, 3,
+                tipo, zona, null, null, null);
+
+        var general = Protocolo("PRT-001");
+        var deLaZona = Protocolo("PRT-002", zona: roja);
+        var delGrupo = Protocolo("PRT-003", g: grupo);
+        var tratamiento = Protocolo("PRT-004", zona: roja, g: grupo, tipo: TiposProtocolo.Tratamiento);
+        var otraZona = Protocolo("PRT-005", zona: Guid.NewGuid(), g: grupo);
+        ProtocoloFila[] todos = [general, deLaZona, delGrupo, tratamiento, otraZona];
+
+        // El grupo pesa más que la zona; la zona más que nada; otra zona descarta; uno de tratamiento no se sugiere en la llegada.
+        Assert.Equal(delGrupo.Id, ReglasSanidad.Sugerir(todos, producto, grupo, null, null, roja)!.Id);
+        Assert.Equal(deLaZona.Id, ReglasSanidad.Sugerir(todos, producto, Guid.NewGuid(), null, null, roja)!.Id);
+        Assert.Equal(general.Id, ReglasSanidad.Sugerir(todos, producto, Guid.NewGuid(), null, null, null)!.Id);
+        Assert.Equal(tratamiento.Id, ReglasSanidad.Sugerir(todos, producto, grupo, null, null, roja, TiposProtocolo.Tratamiento)!.Id);
+    }
+
+    [Fact]
+    public void Fortalecimiento_gana_la_especie_luego_el_grupo_luego_la_zona()
+    {
+        var producto = Guid.NewGuid();
+        var grupo = Guid.NewGuid();
+        var zona = Guid.NewGuid();
+        PlanFortalecimientoFila Plan(Guid? z = null, Guid? g = null, Guid? p = null, bool activo = true) =>
+            new(Guid.NewGuid(), z, null, g, null, p, null, null, Guid.NewGuid(), "Probiótico", TiposProductoSanidad.Probiotico,
+                ViasFortalecimiento.Alimento, 2, null, activo);
+
+        var deZona = Plan(z: zona);
+        var deGrupo = Plan(g: grupo);
+        var inactivoDeEspecie = Plan(p: producto, activo: false);
+        Assert.Equal([deGrupo], ReglasSanidad.FortalecimientoDe(producto, grupo, zona, [deZona, deGrupo, inactivoDeEspecie]));
+        Assert.Equal([deZona], ReglasSanidad.FortalecimientoDe(producto, Guid.NewGuid(), zona, [deZona, deGrupo]));
+        Assert.Empty(ReglasSanidad.FortalecimientoDe(producto, Guid.NewGuid(), null, [deZona, deGrupo]));
+
+        var llegada = new DateOnly(2026, 12, 1);
+        Assert.True(ReglasSanidad.TocaFortalecer(2, llegada, llegada));
+        Assert.False(ReglasSanidad.TocaFortalecer(2, llegada, llegada.AddDays(1)));
+        Assert.True(ReglasSanidad.TocaFortalecer(2, llegada, llegada.AddDays(4)));
+        Assert.False(ReglasSanidad.TocaFortalecer(1, llegada, llegada.AddDays(-1)));
     }
 }

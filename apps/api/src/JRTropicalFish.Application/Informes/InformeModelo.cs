@@ -36,6 +36,12 @@ public record InformeModelo(
     /// inglés. El Excel la usa para convertir el texto en números sin confundir el separador de miles con el decimal.
     /// </summary>
     public string? Cultura { get; init; }
+
+    /// <summary>
+    /// Código del formato en el sistema de calidad (PM-COM-VTA-005), arriba a la izquierda como en el libro «Formatos
+    /// Comerciales». Nulo = sin código.
+    /// </summary>
+    public string? CodigoFormato { get; init; }
 }
 
 public abstract record SeccionInforme(string Titulo);
@@ -58,6 +64,9 @@ public record SeccionTabla(
 
     /// <summary>Letra más pequeña para tablas con muchas filas (empaque, factura por caja).</summary>
     public bool Compacta { get; init; }
+
+    /// <summary>Columnas con valores en dólares: se dibujan como en el libro, con el signo a la izquierda ("$   0.14").</summary>
+    public IReadOnlyList<int>? ColumnasMoneda { get; init; }
 }
 
 public enum Alineacion
@@ -76,7 +85,17 @@ public record SeccionBloques(string Titulo, IReadOnlyList<BloqueInforme> Bloques
 public record BloqueInforme(string? Titulo, IReadOnlyList<CampoInforme> Campos);
 
 /// <summary>Texto libre largo (observaciones, instrucciones).</summary>
-public record SeccionTexto(string Titulo, string Contenido) : SeccionInforme(Titulo);
+public record SeccionTexto(string Titulo, string Contenido) : SeccionInforme(Titulo)
+{
+    /// <summary>En negrita y dentro de un recuadro (los datos bancarios, como en el balance del libro).</summary>
+    public bool Destacado { get; init; }
+}
+
+/// <summary>
+/// Despedida de una carta comercial, como en el libro: «Sincerely,», el nombre en negrita y debajo el cargo, la dirección
+/// y los contactos.
+/// </summary>
+public record SeccionDespedida(string Saludo, string Nombre, IReadOnlyList<string> Lineas) : SeccionInforme("");
 
 /// <summary>
 /// Casillas de firma: una línea para firmar y un rótulo debajo.

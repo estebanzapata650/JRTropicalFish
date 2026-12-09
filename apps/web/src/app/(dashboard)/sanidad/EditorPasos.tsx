@@ -121,6 +121,7 @@ export function EditorPasos({
                     opciones={activos.map((m) => ({
                       id: m.id,
                       nombre: m.nombre,
+                      detalle: m.sinDosis ? "Dosis pendiente del veterinario" : null,
                     }))}
                     valor={p.medicamentoId}
                     onChange={(v) => cambiar(p.clave, { medicamentoId: v })}

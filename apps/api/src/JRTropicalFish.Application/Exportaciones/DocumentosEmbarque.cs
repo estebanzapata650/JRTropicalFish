@@ -40,15 +40,16 @@ public static class DocumentosEmbarque
     public static InformeModelo Construir(string tipo, DatosDocumento d) => tipo switch
     {
         TiposDocumentoEmbarque.Preinvoice => Preinvoice(d),
-        TiposDocumentoEmbarque.Flete => Flete(d),
+        // Códigos del sistema de calidad, como en el encabezado de cada hoja del libro.
+        TiposDocumentoEmbarque.Flete => Flete(d) with { CodigoFormato = "PM-COM-VTA-004" },
         TiposDocumentoEmbarque.OrdenCargue => OrdenCargue(d),
         TiposDocumentoEmbarque.Empaque => Empaque(d),
         TiposDocumentoEmbarque.Factura => Factura(d),
         TiposDocumentoEmbarque.NotaCredito => NotaCredito(d),
         TiposDocumentoEmbarque.Balance => Balance(d),
-        TiposDocumentoEmbarque.SolicitudAunap => SolicitudAunap(d),
-        TiposDocumentoEmbarque.PackingAduana => PackingAduana(d),
-        TiposDocumentoEmbarque.FacturaAduana => FacturaAduana(d),
+        TiposDocumentoEmbarque.SolicitudAunap => SolicitudAunap(d) with { CodigoFormato = null },
+        TiposDocumentoEmbarque.PackingAduana => PackingAduana(d) with { CodigoFormato = null },
+        TiposDocumentoEmbarque.FacturaAduana => FacturaAduana(d) with { CodigoFormato = null },
         _ => throw new ArgumentOutOfRangeException(nameof(tipo), tipo, "Documento desconocido."),
     };
 
@@ -78,6 +79,7 @@ public static class DocumentosEmbarque
             new SeccionTabla("", ["BOX", "COD", "SIZE", "SCIENTIFIC NAME", "COMMON NAME", "QUANTITY", "PRICE", "TOTAL"], filas, [5, 6, 6, 17, 17, 7, 7, 8])
             {
                 Alineaciones = [C, I, C, I, I, D, D, D],
+                ColumnasMoneda = [6, 7],
                 Totales = totales,
                 Compacta = true,
             },
@@ -89,6 +91,7 @@ public static class DocumentosEmbarque
                 [3, 1])
             {
                 Alineaciones = [I, D],
+                ColumnasMoneda = [1],
                 Totales = [Fila("TOTAL ADVANCE", Usd(p.Anticipo))],
             },
             DatosBancarios(d.Empresa),
@@ -132,6 +135,7 @@ public static class DocumentosEmbarque
             ], [5, 1])
             {
                 Alineaciones = [I, D],
+                ColumnasMoneda = [1],
                 Totales = [Fila("ESTIMATED FREIGHT COSTS", Usd(f.Total))],
             },
             Firma(d.Empresa),
@@ -228,7 +232,7 @@ public static class DocumentosEmbarque
         return Documento(d, titulo, e.FacturaNumero is null ? "Draft — not a valid invoice until issued" : null,
         [
             Encabezado(d, "Invoice N°", e.FacturaNumero?.ToString() ?? "Draft", e.FacturaFecha ?? e.FechaDespacho),
-            new SeccionTabla("", encabezados, filas, pesos) { Alineaciones = alineaciones, Totales = totales, Compacta = true },
+            new SeccionTabla("", encabezados, filas, pesos) { Alineaciones = alineaciones, ColumnasMoneda = [5, 6], Totales = totales, Compacta = true },
             Firma(d.Empresa),
         ]);
     }
@@ -245,6 +249,7 @@ public static class DocumentosEmbarque
             secciones.Add(new SeccionTabla("DOA", ["COD", "SCIENTIFIC NAME", "COMMON NAME", "DOA", "PRICE", "TOTAL"], filas, [3, 10, 10, 3, 3, 4])
             {
                 Alineaciones = [I, I, I, D, D, D],
+                ColumnasMoneda = [4, 5],
                 Totales = [Fila("", "Subtotal DOA fish", "", Entero(n.Muertos), "", Usd(n.SubtotalDoa))],
                 Compacta = true,
             });
@@ -260,6 +265,7 @@ public static class DocumentosEmbarque
                 "PRICE ADJUSTMENTS (CLAIMS)", ["COD", "SCIENTIFIC NAME", "REASON", "QTY", "INVOICED", "AGREED", "CREDIT"], filas, [3, 9, 10, 3, 3, 3, 4])
             {
                 Alineaciones = [I, I, I, D, D, D, D],
+                ColumnasMoneda = [4, 5, 6],
                 Totales = [Fila("", "Subtotal price adjustments", "", Entero(n.Reclamos.Sum(r => r.Peces)), "", "", Usd(n.SubtotalReclamos))],
                 Compacta = true,
             });
@@ -284,6 +290,7 @@ public static class DocumentosEmbarque
         secciones.Add(new SeccionTabla("", ["Concept", "Value"], resumen, [4, 1])
         {
             Alineaciones = [I, D],
+            ColumnasMoneda = [1],
             Totales = [Fila("TOTAL CREDIT NOTE", Usd(n.Total))],
         });
         secciones.Add(Firma(d.Empresa));
@@ -326,7 +333,7 @@ public static class DocumentosEmbarque
         var secciones = new List<SeccionInforme>
         {
             Encabezado(d, "Invoice N°", e.FacturaNumero?.ToString() ?? "Draft", e.FacturaFecha),
-            new SeccionTabla("", ["Concept", "Value"], filas, [4, 1]) { Alineaciones = [I, D], Totales = [Fila(aFavor, Usd(Math.Abs(b.Saldo)))] },
+            new SeccionTabla("", ["Concept", "Value"], filas, [4, 1]) { Alineaciones = [I, D], ColumnasMoneda = [1], Totales = [Fila(aFavor, Usd(Math.Abs(b.Saldo)))] },
         };
         if (b.Saldo < -0.005m)
         {
@@ -381,6 +388,7 @@ public static class DocumentosEmbarque
             new SeccionTabla("", ["CÓDIGO AUNAP", "FAMILIA", "NOMBRE CIENTÍFICO", "NOMBRE COMÚN", "CANTIDAD", "V. UNIT. USD", "VALOR USD"], filas, [4, 7, 11, 9, 5, 5, 5])
             {
                 Alineaciones = [C, I, I, I, D, D, D],
+                ColumnasMoneda = [5, 6],
                 Totales = totales,
                 Compacta = true,
             },
@@ -440,6 +448,7 @@ public static class DocumentosEmbarque
             new SeccionTabla("", ["AUNAP CODE", "FAMILY", "SCIENTIFIC NAME", "COMMON NAME", "QTY", "UNIT PRICE", "TOTAL"], filas, [4, 7, 11, 10, 4, 5, 5])
             {
                 Alineaciones = [C, I, I, I, D, D, D],
+                ColumnasMoneda = [5, 6],
                 Totales = totales,
                 Compacta = true,
             },
@@ -476,6 +485,7 @@ public static class DocumentosEmbarque
                 }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!),
             ],
             Pie = string.Join(" · ", new[] { d.Empresa.RazonSocial, d.Empresa.SitioWeb }.Where(x => !string.IsNullOrWhiteSpace(x))),
+            CodigoFormato = "PM-COM-VTA-005",
         };
 
     /// <summary>Cliente a la izquierda; número, fecha, aerolínea, AWB y destino a la derecha.</summary>
@@ -509,7 +519,7 @@ public static class DocumentosEmbarque
             documento.Add(new("Destination", e.Destino));
         }
 
-        return new SeccionBloques("", [new BloqueInforme("CUSTOMER", cliente), new BloqueInforme("DOCUMENT", documento)]);
+        return new SeccionBloques("", [new BloqueInforme(null, cliente), new BloqueInforme(null, documento)]);
     }
 
     private static SeccionTexto DatosBancarios(DatosEmpresaInfo e) =>
@@ -521,19 +531,22 @@ public static class DocumentosEmbarque
             e.Beneficiario is { } ben ? $"BENEFICIARY: {ben}" : null,
             e.Nit is { } nit ? $"NIT: {nit}" : null,
             e.CuentaBancaria is { } cta ? $"CURRENT ACCOUNT N°: {cta}" : null,
-        }.Where(x => x is not null).DefaultIfEmpty("Bank data not configured yet.")));
+        }.Where(x => x is not null).DefaultIfEmpty("Bank data not configured yet.")))
+        { Destacado = true };
 
-    private static SeccionTexto Firma(DatosEmpresaInfo e) =>
-        new("", string.Join(Environment.NewLine, new[]
-        {
-            "Sincerely,",
-            "",
-            e.FirmanteNombre ?? e.RazonSocial,
-            e.FirmanteCargo,
-            e.FirmanteTelefono is { } tel ? $"Cellphone & WhatsApp: {tel}" : null,
-            e.Email is { } mail ? $"Email: {mail}" : null,
-            e.SitioWeb is { } web ? $"Website: {web}" : null,
-        }.Where(x => x is not null)));
+    /// <summary>La despedida del libro: «Sincerely,», el firmante en negrita, su cargo, la dirección y los contactos.</summary>
+    private static SeccionDespedida Firma(DatosEmpresaInfo e) =>
+        new("Sincerely,", e.FirmanteNombre ?? e.RazonSocial,
+        [
+            .. new[]
+            {
+                e.FirmanteCargo,
+                e.Direccion is { } dir ? string.Join(" - ", new[] { dir, e.CiudadPais }.Where(x => !string.IsNullOrWhiteSpace(x))) : null,
+                e.FirmanteTelefono is { } tel ? $"Cellphone & WhatsApp: {tel}" : null,
+                e.Email is { } mail ? $"email: {mail}" : null,
+                e.SitioWeb is { } web ? $"website: {web}" : null,
+            }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!),
+        ]);
 
     private static string NumeroOBorrador(EmbarqueFila e) => e.FacturaNumero?.ToString() ?? e.Codigo;
 

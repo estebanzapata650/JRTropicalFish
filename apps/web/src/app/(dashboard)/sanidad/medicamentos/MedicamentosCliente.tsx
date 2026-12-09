@@ -8,16 +8,20 @@ import { BotonIcono, Campo, CampoAncho, Casilla, EncabezadoTabla, Etiqueta, Etiq
 import { HistorialRemoto } from "@/components/HistorialCambios";
 import { PageHeader } from "@/components/PageHeader";
 import { botonPrimarioClass, inputClass, selectClass, textareaClass } from "@/lib/estilos";
-import { TIPOS_DOSIS, UNIDADES_MEDICAMENTO, textoDosis, type Medicamento } from "@/lib/sanidad";
+import { KITS, SECCIONES_MEDICACION, TIPOS_DOSIS, TIPOS_PRODUCTO, UNIDADES_MEDICAMENTO, textoDosis, type Medicamento } from "@/lib/sanidad";
 import { guardarMedicamentoAction } from "../actions";
+import { InsigniaKit } from "../Insignias";
 
 /**
- * Catálogo de medicamentos con su dosis de referencia y de dónde salió. La dosis de cada acuario se calcula
- * con su litraje; el tiempo de retiro (días sin despachar después del tratamiento) lo fija el veterinario.
+ * Catálogo de medicamentos en cuatro secciones (preventiva, tratamientos, fortalecimiento, agua y empaque) que salen del
+ * tipo de producto. La dosis de cada acuario se calcula con su litraje; sin dosis = pendiente del veterinario (no se usa
+ * en un protocolo aprobado ni en un tratamiento). El kit de color es el de la estación «Cero Cálculos» (EXPRESS-5).
  */
 export function MedicamentosCliente({ medicamentos, gestionar }: { medicamentos: Medicamento[]; gestionar: boolean }) {
   const [editando, setEditando] = useState<Medicamento | "nuevo" | null>(null);
   const [historial, setHistorial] = useState<Medicamento | null>(null);
+  const [seccion, setSeccion] = useState("preventiva");
+  const visibles = medicamentos.filter((m) => m.seccion === seccion);
 
   return (
     <div className="flex flex-col gap-4">
@@ -32,6 +36,21 @@ export function MedicamentosCliente({ medicamentos, gestionar }: { medicamentos:
           ) : null
         }
       />
+      <div role="tablist" aria-label="Sección de la medicación" className="flex gap-2 overflow-x-auto pb-1">
+        {Object.entries(SECCIONES_MEDICACION).map(([v, s]) => (
+          <button
+            key={v}
+            type="button"
+            role="tab"
+            aria-selected={seccion === v}
+            onClick={() => setSeccion(v)}
+            className={`inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-sm font-medium ${seccion === v ? "border-acento bg-acento text-acento-texto" : "border-borde bg-superficie text-texto"}`}
+          >
+            {s.titulo} ({medicamentos.filter((m) => m.seccion === v).length})
+          </button>
+        ))}
+      </div>
+      <p className="text-sm text-texto-suave">{SECCIONES_MEDICACION[seccion].descripcion}</p>
       <TablaResponsive compactaEnMovil>
         <EncabezadoTabla>
           <tr>
@@ -47,15 +66,31 @@ export function MedicamentosCliente({ medicamentos, gestionar }: { medicamentos:
           </tr>
         </EncabezadoTabla>
         <tbody>
-          {medicamentos.map((m) => (
+          {visibles.length === 0 ? (
+            <tr>
+              <td colSpan={7} className="px-3 py-6 text-center text-sm text-texto-suave">
+                No hay productos en esta sección.
+              </td>
+            </tr>
+          ) : null}
+          {visibles.map((m) => (
             <tr key={m.id} className="border-b border-borde align-top last:border-0">
               <td className="px-3 py-2">
                 <span className="font-medium text-texto">{m.nombre}</span>
-                <span className="block text-xs text-texto-suave">{m.codigo}</span>
-                <span className="block text-xs text-texto-suave md:hidden">{textoDosis(m)}</span>
+                <span className="block text-xs text-texto-suave">
+                  {m.codigo} · {TIPOS_PRODUCTO[m.tipoProducto] ?? m.tipoProducto}
+                </span>
+                {m.kitColor ? (
+                  <span className="mt-1 block">
+                    <InsigniaKit color={m.kitColor} />
+                  </span>
+                ) : null}
+                <span className="mt-1 block text-xs text-texto-suave md:hidden">
+                  {m.sinDosis ? <Etiqueta texto="Dosis pendiente del veterinario" tono="advertencia" /> : textoDosis(m)}
+                </span>
               </td>
               <td className="hidden px-3 py-2 md:table-cell">
-                {textoDosis(m)}
+                {m.sinDosis ? <Etiqueta texto="Dosis pendiente del veterinario" tono="advertencia" /> : textoDosis(m)}
                 {m.exposicionMinutos ? <span className="block text-xs text-texto-suave">Baño de {m.exposicionMinutos} min</span> : null}
               </td>
               <td className="hidden px-3 py-2 lg:table-cell">{m.requiereAyuno ? "Sí" : "No"}</td>
@@ -102,7 +137,9 @@ function FormMedicamento({ medicamento, todos, onGuardado }: { medicamento: Medi
     presentacion: m?.presentacion ?? "",
     unidad: m?.unidad ?? "ml",
     tipoDosis: m?.tipoDosis ?? "por_volumen",
-    dosisCantidad: m ? String(m.dosisCantidad) : "",
+    tipoProducto: m?.tipoProducto ?? "antibacteriano",
+    kitColor: m?.kitColor ?? "",
+    dosisCantidad: m?.dosisCantidad != null ? String(m.dosisCantidad) : "",
     dosisMaxima: m?.dosisMaxima ? String(m.dosisMaxima) : "",
     dosisBase: m ? String(m.dosisBase) : "100",
     exposicionMinutos: m?.exposicionMinutos ? String(m.exposicionMinutos) : "",
@@ -122,7 +159,8 @@ function FormMedicamento({ medicamento, todos, onGuardado }: { medicamento: Medi
       setError(null);
       const r = await guardarMedicamentoAction(m?.id ?? null, {
         ...f,
-        dosisCantidad: decimal(f.dosisCantidad) ?? 0,
+        kitColor: f.kitColor || null,
+        dosisCantidad: decimal(f.dosisCantidad),
         dosisMaxima: decimal(f.dosisMaxima),
         dosisBase: decimal(f.dosisBase) ?? 0,
         exposicionMinutos: f.exposicionMinutos ? Number(f.exposicionMinutos) : null,
@@ -158,6 +196,25 @@ function FormMedicamento({ medicamento, todos, onGuardado }: { medicamento: Medi
         <Campo label="Presentación" htmlFor="med-presentacion">
           <input id="med-presentacion" className={inputClass} value={f.presentacion} onChange={(e) => set({ presentacion: e.target.value })} maxLength={120} />
         </Campo>
+        <Campo label="Tipo de producto" htmlFor="med-producto" hint="Define la sección">
+          <select id="med-producto" className={selectClass} value={f.tipoProducto} onChange={(e) => set({ tipoProducto: e.target.value })}>
+            {Object.entries(TIPOS_PRODUCTO).map(([v, t]) => (
+              <option key={v} value={v}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </Campo>
+        <Campo label="Kit de color" htmlFor="med-kit" hint="Estación «Cero Cálculos»">
+          <select id="med-kit" className={selectClass} value={f.kitColor} onChange={(e) => set({ kitColor: e.target.value })}>
+            <option value="">Sin kit</option>
+            {Object.entries(KITS).map(([v, k]) => (
+              <option key={v} value={v}>
+                {k.nombre}
+              </option>
+            ))}
+          </select>
+        </Campo>
         <Campo label="Cómo se dosifica" htmlFor="med-tipo">
           <select id="med-tipo" className={selectClass} value={f.tipoDosis} onChange={(e) => set({ tipoDosis: e.target.value })}>
             {Object.entries(TIPOS_DOSIS).map(([v, t]) => (
@@ -176,8 +233,8 @@ function FormMedicamento({ medicamento, todos, onGuardado }: { medicamento: Medi
             ))}
           </select>
         </Campo>
-        <Campo label="Dosis" htmlFor="med-dosis" hint="En un rango, el mínimo">
-          <input id="med-dosis" inputMode="decimal" className={inputClass} value={f.dosisCantidad} onChange={(e) => set({ dosisCantidad: e.target.value })} required />
+        <Campo label="Dosis" htmlFor="med-dosis" hint="En un rango, el mínimo. Vacía = la fija el veterinario">
+          <input id="med-dosis" inputMode="decimal" className={inputClass} value={f.dosisCantidad} onChange={(e) => set({ dosisCantidad: e.target.value })} />
         </Campo>
         <Campo label="Dosis máxima" htmlFor="med-maxima" hint="Solo si es un rango (2,5–5 mg/L)">
           <input id="med-maxima" inputMode="decimal" className={inputClass} value={f.dosisMaxima} onChange={(e) => set({ dosisMaxima: e.target.value })} />

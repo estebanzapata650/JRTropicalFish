@@ -37,6 +37,14 @@
   --serie-enfermo: #eda100;
   --serie-despachado: #6250d6;
   --serie-muerto: #e34948;
+  /* Kits de utensilios de la estación «Cero Cálculos» (EXPRESS-5): punto de color junto al nombre del kit,
+     nunca el color solo. */
+  --kit-azul: #2563eb;
+  --kit-amarillo: #eab308;
+  --kit-naranja: #ea580c;
+  --kit-morado: #7c3aed;
+  --kit-cafe: #92400e;
+  --kit-blanco: #ffffff;
 }
 
 .dark {
@@ -66,6 +74,12 @@
   --serie-enfermo: #c98500;
   --serie-despachado: #9085e9;
   --serie-muerto: #e66767;
+  --kit-azul: #60a5fa;
+  --kit-amarillo: #facc15;
+  --kit-naranja: #fb923c;
+  --kit-morado: #a78bfa;
+  --kit-cafe: #b45309;
+  --kit-blanco: #f8fafc;
 }
 
 @theme inline {
@@ -95,6 +109,12 @@
   --color-serie-enfermo: var(--serie-enfermo);
   --color-serie-despachado: var(--serie-despachado);
   --color-serie-muerto: var(--serie-muerto);
+  --color-kit-azul: var(--kit-azul);
+  --color-kit-amarillo: var(--kit-amarillo);
+  --color-kit-naranja: var(--kit-naranja);
+  --color-kit-morado: var(--kit-morado);
+  --color-kit-cafe: var(--kit-cafe);
+  --color-kit-blanco: var(--kit-blanco);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

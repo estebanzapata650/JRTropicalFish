@@ -20,7 +20,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 # desplegar, y el fallo NO se reproduce en Windows, donde las fuentes ya están disponibles.
 # tzdata: para que TZ=America/Bogota funcione (fechas de vencimiento, "hoy").
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libfontconfig1 fonts-dejavu-core tzdata curl \
+    && apt-get install -y --no-install-recommends libfontconfig1 fonts-dejavu-core fonts-liberation tzdata curl \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/publish .

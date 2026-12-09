@@ -37,10 +37,40 @@ public class SanidadService(
     public Task<IReadOnlyList<TratamientoFila>> TratamientosAsync(bool soloVigentes, CancellationToken ct = default) =>
         repositorio.TratamientosAsync(null, soloVigentes, reloj.Hoy, ct);
 
-    public async Task<Resultado<TratamientoDetalle>> TratamientoAsync(Guid id, CancellationToken ct = default) =>
-        (await repositorio.TratamientosAsync(id, false, reloj.Hoy, ct)).FirstOrDefault() is { } tratamiento
-            ? new TratamientoDetalle(tratamiento, await repositorio.AplicacionesAsync(id, reloj.Hoy, reloj.Hoy, ct))
-            : Error.NoEncontrado("El tratamiento no existe.");
+    public async Task<Resultado<TratamientoDetalle>> TratamientoAsync(Guid id, CancellationToken ct = default)
+    {
+        if ((await repositorio.TratamientosAsync(id, false, reloj.Hoy, ct)).FirstOrDefault() is not { } tratamiento)
+        {
+            return Error.NoEncontrado("El tratamiento no existe.");
+        }
+
+        var medicamentos = (await maestros.MedicamentosAsync(ct)).ToDictionary(m => m.Id);
+        var aplicaciones = await repositorio.AplicacionesAsync(id, reloj.Hoy, reloj.Hoy, ct);
+        return new TratamientoDetalle(tratamiento, [.. aplicaciones.Select(a => ConMedidas(a, medicamentos, tratamiento.Litros))]);
+    }
+
+    /// <summary>Marca el fortalecimiento de hoy como hecho en un acuario.</summary>
+    public async Task<Resultado> RegistrarFortalecimientoAsync(RegistrarFortalecimientoRequest r, CancellationToken ct = default)
+    {
+        if (await inventario.AcuarioAsync(r.AcuarioId, ct) is not { Activo: true })
+        {
+            return Error.Validacion("El acuario no existe.");
+        }
+
+        if ((await maestros.PlanesFortalecimientoAsync(ct)).FirstOrDefault(p => p.Id == r.PlanId) is not { Activo: true })
+        {
+            return Error.Validacion("El plan de fortalecimiento no existe o está inactivo.");
+        }
+
+        await repositorio.RegistrarFortalecimientoAsync(r.AcuarioId, r.PlanId, reloj.Hoy, Operador, reloj.AhoraUtc, ct);
+        return Resultado.Ok();
+    }
+
+    /// <summary>Agrega a una aplicación lo que dice el kit de color (medidas por el factor del acuario).</summary>
+    private static AplicacionFila ConMedidas(AplicacionFila a, IReadOnlyDictionary<Guid, MedicamentoFila> medicamentos, decimal? litros) =>
+        a.Accion == AccionesSanidad.Medicar && a.MedicamentoId is { } id && medicamentos.TryGetValue(id, out var m)
+            ? a with { Medidas = ReglasSanidad.Medidas(m.KitColor, m.TipoDosis, m.DosisCantidad, m.DosisBase, m.Unidad, litros) }
+            : a;
 
     /// <summary>
     /// Inicia un tratamiento en un acuario. Desde un protocolo, solo si está aprobado; sin protocolo (prescripción
@@ -105,10 +135,18 @@ public class SanidadService(
             ReglasSanidad.ValidarPasos(pasos, medicamentos) is { } mensaje ? Error.Validacion(mensaje) : null,
             dias is { } d && d is < 1 or > 120 ? Error.Validacion("Los días van de 1 a 120.") : null,
             Opcional(LimpiarTextoLargo(r.Diagnostico), "Diagnóstico", 1000),
-            Opcional(LimpiarTextoLargo(r.Nota), "Nota", 1000));
+            Opcional(LimpiarTextoLargo(r.Nota), "Nota", 1000),
+            ReglasSanidad.SinDosis(pasos, medicamentos) is { Count: > 0 } sinDosis
+                ? Error.Validacion($"Sin dosis (la fija el veterinario en Medicamentos): {string.Join(", ", sinDosis)}.")
+                : null);
         if (error is not null)
         {
             return error;
+        }
+
+        if (r.EnfermedadId is { } enfermedadId && (await maestros.EnfermedadesAsync(ct)).All(e => e.Id != enfermedadId))
+        {
+            return Error.Validacion("La enfermedad no existe.");
         }
 
         var usados = pasos.Where(p => p.MedicamentoId is not null).Select(p => medicamentos[p.MedicamentoId!.Value]).DistinctBy(m => m.Id).ToList();
@@ -128,6 +166,7 @@ public class SanidadService(
             Estado = EstadosTratamiento.Activo,
             Nota = LimpiarTextoLargo(r.Nota),
             CreadoPorId = usuario.UsuarioId,
+            EnfermedadId = r.EnfermedadId,
         };
         if (await repositorio.CrearTratamientoAsync(tratamiento, aplicaciones, reloj.AhoraUtc, ct) is { } falla)
         {
@@ -320,7 +359,8 @@ public class SanidadService(
             tarjetas.Add(new TarjetaSanidad(
                 $"acuario:{estado.Acuario.Id}", estado.Columna, estado.Acuario.Id, estado.Acuario.Codigo, estado.Acuario.Sector,
                 estado.Acuario.Litros, estado.Acuario.ResponsableNombre, estado.Peces, estado.Especies, Etiquetas(estado),
-                estado.Tratamiento, estado.Vuelo, estado.Especies.Count == 0 ? null : estado.UltimaLlegada, null, null));
+                estado.Tratamiento, estado.Vuelo, estado.Especies.Count == 0 ? null : estado.UltimaLlegada, null, null,
+                ReglasSanidad.ZonaDominante(estado.Filas), ReglasSanidad.Factor(estado.Acuario.Litros), estado.HorasAyuno));
         }
 
         return new TableroSanidad(datos.HorasAyuno, tarjetas);
@@ -343,7 +383,7 @@ public class SanidadService(
             {
                 var e = g.First();
                 var acuario = g.Select(x => x.AcuarioId).FirstOrDefault(a => a is not null);
-                var sugerido = ReglasSanidad.Sugerir(protocolos, e.ProductoId, e.GrupoId, e.CentroAcopioId, e.CuencaId);
+                var sugerido = ReglasSanidad.Sugerir(protocolos, e.ProductoId, e.GrupoId, e.CentroAcopioId, e.CuencaId, e.ZonaId);
                 return new LlegadaHoy(
                     g.Key, e.LoteCodigo, e.ProductoCodigo, e.ProductoNombre, g.Sum(x => x.Cantidad), acuario,
                     acuario is { } a ? codigos.GetValueOrDefault(a) : null, e.Llegada, g.Any(x => x.AcuarioId is null), sugerido?.Id, sugerido?.Nombre,
@@ -352,8 +392,11 @@ public class SanidadService(
             .OrderBy(l => l.PorUbicar ? 0 : 1).ThenBy(l => l.Llegada)
             .ToList();
 
+        var medicamentos = (await maestros.MedicamentosAsync(ct)).ToDictionary(m => m.Id);
+        var litros = datos.Acuarios.ToDictionary(a => a.Id, a => a.Litros);
         var medicacion = (await repositorio.AplicacionesAsync(null, hoy.AddDays(-14), hoy, ct))
             .Where(a => a.Fecha == hoy || a.Estado == EstadosAplicacion.Pendiente)
+            .Select(a => ConMedidas(a, medicamentos, litros.GetValueOrDefault(a.AcuarioId)))
             .OrderBy(a => a.Estado == EstadosAplicacion.Pendiente ? 0 : 1).ThenBy(a => a.Fecha).ThenBy(a => a.AcuarioCodigo).ThenBy(a => a.Orden)
             .ToList();
 
@@ -401,7 +444,62 @@ public class SanidadService(
             avisos.Add($"Embarques sin hora de vuelo (el ayuno cuenta desde las 00:00 del despacho): {string.Join(", ", sinHora)}.");
         }
 
-        return new MiDia(hoy, datos.HorasAyuno, llegadas, medicacion, ronda, salidas, avisos);
+        var registros = (await repositorio.RegistrosFortalecimientoAsync(hoy, hoy, ct)).ToDictionary(x => (x.AcuarioId, x.PlanId));
+        var fortalecimiento = estados
+            .Where(e => e.Peces > 0)
+            .SelectMany(e => Fortalecer(e, datos.Planes, medicamentos, hoy)
+                .Select(x => x with
+                {
+                    Hecho = registros.ContainsKey((e.Acuario.Id, x.PlanId)),
+                    UsuarioNombre = registros.GetValueOrDefault((e.Acuario.Id, x.PlanId))?.UsuarioNombre,
+                }))
+            .OrderBy(x => x.Hecho).ThenBy(x => x.AcuarioCodigo, StringComparer.Ordinal).ThenBy(x => x.MedicamentoNombre)
+            .ToList();
+
+        return new MiDia(hoy, datos.HorasAyuno, llegadas, medicacion, ronda, salidas, avisos, fortalecimiento);
+    }
+
+    /// <summary>
+    /// Planes de fortalecimiento que tocan hoy en un acuario: por especie gana el más específico (especie &gt; grupo &gt; zona)
+    /// y la frecuencia cuenta desde la llegada de la especie. Por el alimento, en ayuno queda bloqueado.
+    /// </summary>
+    private static IEnumerable<FortalecimientoHoy> Fortalecer(
+        EstadoCalculado e, IReadOnlyList<PlanFortalecimientoFila> planes, IReadOnlyDictionary<Guid, MedicamentoFila> medicamentos, DateOnly hoy)
+    {
+        var porPlan = new Dictionary<Guid, (PlanFortalecimientoFila Plan, List<string> Para)>();
+        foreach (var especie in e.Filas.GroupBy(f => (f.ProductoId, f.GrupoId, f.ZonaId, f.ProductoCodigo)))
+        {
+            var llegada = DiaBogota(especie.Min(f => f.Llegada));
+            foreach (var plan in ReglasSanidad.FortalecimientoDe(especie.Key.ProductoId, especie.Key.GrupoId, especie.Key.ZonaId, planes)
+                         .Where(p => ReglasSanidad.TocaFortalecer(p.CadaDias, llegada, hoy)))
+            {
+                if (!porPlan.TryGetValue(plan.Id, out var item))
+                {
+                    item = (plan, []);
+                    porPlan[plan.Id] = item;
+                }
+
+                item.Para.Add(especie.Key.ProductoCodigo);
+            }
+        }
+
+        foreach (var (plan, para) in porPlan.Values)
+        {
+            var m = medicamentos.GetValueOrDefault(plan.MedicamentoId);
+            var dosis = m is null ? null : ReglasSanidad.Dosis(m.TipoDosis, m.DosisCantidad, m.DosisBase, e.Acuario.Litros, m.Unidad);
+            var indicacion = m switch
+            {
+                null => null,
+                { SinDosis: true } => "Dosis pendiente del veterinario",
+                { TipoDosis: TiposDosis.PorAlimento } => $"{m.DosisCantidad:0.####} {m.Unidad} por cada {m.DosisBase:0.####} g de alimento",
+                { TipoDosis: TiposDosis.PorVolumen } when e.Acuario.Litros is null => "Sin litraje: dosis sin calcular",
+                _ => ReglasSanidad.Medidas(m.KitColor, m.TipoDosis, m.DosisCantidad, m.DosisBase, m.Unidad, e.Acuario.Litros),
+            };
+            yield return new FortalecimientoHoy(
+                e.Acuario.Id, e.Acuario.Codigo, plan.Id, plan.MedicamentoNombre, plan.TipoProducto, plan.Via,
+                string.Join(", ", para.Distinct().Order(StringComparer.Ordinal)), dosis, m?.Unidad, indicacion,
+                plan.Via == ViasFortalecimiento.Alimento && e.Motivos.Count > 0, false, null);
+        }
     }
 
     // --- Cálculo del estado de cada acuario ---
@@ -418,7 +516,8 @@ public class SanidadService(
             await repositorio.TratamientosVigentesAsync(hoy, ct),
             await repositorio.ReservasAsync(ct),
             await tableros.ComprasPendientesAsync(ct),
-            await maestros.DietasAsync(ct));
+            await maestros.DietasAsync(ct),
+            await maestros.PlanesFortalecimientoAsync(ct));
     }
 
     private static List<EstadoCalculado> Estados(Datos d)
@@ -456,7 +555,8 @@ public class SanidadService(
                     reservadas.Where(r => r.PedidoId == x.Reserva.PedidoId).Sum(r => r.Cantidad)))
                 .FirstOrDefault();
 
-            var ayunoVuelo = vuelo is not null && ReglasSanidad.EnAyunoVuelo(vuelo.Salida, d.Ahora, d.HorasAyuno);
+            var horasAyuno = ReglasSanidad.HorasAyunoVuelo(d.HorasAyuno, especies);
+            var ayunoVuelo = vuelo is not null && ReglasSanidad.EnAyunoVuelo(vuelo.Salida, d.Ahora, horasAyuno);
             var ayunoLlegada = especies.Any(e => ReglasSanidad.EnAyunoLlegada(e.Llegada, e.AyunoLlegadaHoras, d.Ahora));
             var enfermos = especies.Any(e => e.Condicion == Condiciones.Enfermo);
             resultado.Add(new EstadoCalculado(
@@ -471,7 +571,8 @@ public class SanidadService(
                 enfermos,
                 ReglasSanidad.RazonesAyuno(ayunoVuelo, tratamiento, ayunoLlegada),
                 especies.Count == 0 ? DateTime.MinValue : especies.Max(e => e.Llegada),
-                especies));
+                especies,
+                horasAyuno));
         }
 
         return resultado;
@@ -575,7 +676,8 @@ public class SanidadService(
         IReadOnlyList<TratamientoVigenteFila> Tratamientos,
         IReadOnlyList<SanidadReservaFila> Reservas,
         IReadOnlyList<CompraPendienteFila> Compras,
-        IReadOnlyList<DietaFila> Dietas);
+        IReadOnlyList<DietaFila> Dietas,
+        IReadOnlyList<PlanFortalecimientoFila> Planes);
 
     private sealed record EstadoCalculado(
         SanidadAcuarioFila Acuario,
@@ -589,7 +691,8 @@ public class SanidadService(
         bool HayEnfermos,
         IReadOnlyList<string> Motivos,
         DateTime UltimaLlegada,
-        IReadOnlyList<SanidadExistenciaFila> Filas);
+        IReadOnlyList<SanidadExistenciaFila> Filas,
+        int HorasAyuno);
 
     private sealed record TratamientoAuditable(
         string Codigo, string Acuario, string Motivo, string? Diagnostico, DateOnly Inicio, DateOnly Fin, DateOnly Liberacion, int Aplicaciones);

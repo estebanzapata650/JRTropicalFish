@@ -21,13 +21,102 @@ public static class ReglasSanidad
     /// Fija: la cantidad de referencia. Por alimento: no depende del acuario (nulo; se indica "por cada N g de alimento").
     /// Sin litraje no se calcula (nulo).
     /// </summary>
-    public static decimal? Dosis(string tipoDosis, decimal cantidad, decimal baseDosis, decimal? litros, string unidad) =>
-        tipoDosis switch
+    public static decimal? Dosis(string tipoDosis, decimal? cantidad, decimal baseDosis, decimal? litros, string unidad) =>
+        cantidad is not { } c ? null
+        : tipoDosis switch
         {
-            TiposDosis.PorVolumen when litros is > 0 && baseDosis > 0 => Redondear(cantidad * litros.Value / baseDosis, unidad),
-            TiposDosis.Fija => Redondear(cantidad, unidad),
+            TiposDosis.PorVolumen when litros is > 0 && baseDosis > 0 => Redondear(c * litros.Value / baseDosis, unidad),
+            TiposDosis.Fija => Redondear(c, unidad),
             _ => null,
         };
+
+    // --- Estación «Cero Cálculos» (EXPRESS-5) ---
+
+    /// <summary>Litros de agua de una medida del kit: la dosis de cada utensilio está pensada para 50 L.</summary>
+    public const decimal LitrosMedida = 50;
+
+    /// <summary>
+    /// Factor del acuario en medidas, redondeado a la media medida (55 L → x1, 65 L → x1,5, 250 L → x5; mínimo x0,5).
+    /// Sin litraje no hay factor.
+    /// </summary>
+    public static decimal? Factor(decimal? litros) =>
+        litros is > 0 ? Math.Max(0.5m, Math.Round(litros.Value / LitrosMedida * 2, MidpointRounding.AwayFromZero) / 2) : null;
+
+    /// <summary>
+    /// Lo que dice el kit para un medicamento por volumen: «Kit Morado × 1,5 medidas (1 medida = 312,5 mg)». Sin kit, sin
+    /// litraje o si no es por volumen, nulo. Sin dosis, lo indica: la medida la fija el veterinario.
+    /// </summary>
+    public static string? Medidas(string? kitColor, string tipoDosis, decimal? dosisCantidad, decimal dosisBase, string unidad, decimal? litros)
+    {
+        if (kitColor is null || tipoDosis != TiposDosis.PorVolumen || Factor(litros) is not { } factor)
+        {
+            return null;
+        }
+
+        var kit = $"Kit {NombreKit(kitColor)} × {Numero(factor)} {(factor == 1 ? "medida" : "medidas")}";
+        return dosisCantidad is { } d && dosisBase > 0
+            ? $"{kit} (1 medida = {Numero(Redondear(d * LitrosMedida / dosisBase, unidad))} {unidad})"
+            : $"{kit} (medida pendiente del veterinario)";
+    }
+
+    public static string NombreKit(string color) => color switch
+    {
+        "azul" => "Azul",
+        "amarillo" => "Amarillo",
+        "naranja" => "Naranja",
+        "morado" => "Morado",
+        "cafe" => "Café",
+        "blanco" => "Blanco",
+        _ => color,
+    };
+
+    /// <summary>Sección de la medicación según el tipo de producto.</summary>
+    public static string Seccion(string tipoProducto) => tipoProducto switch
+    {
+        TiposProductoSanidad.Vitamina or TiposProductoSanidad.Mineral or TiposProductoSanidad.Probiotico => SeccionesMedicacion.Fortalecimiento,
+        TiposProductoSanidad.Acondicionador or TiposProductoSanidad.Sedante => SeccionesMedicacion.AguaEmpaque,
+        TiposProductoSanidad.AntiparasitarioInterno => SeccionesMedicacion.Tratamientos,
+        _ => SeccionesMedicacion.Preventiva,
+    };
+
+    // --- Zonas de manejo ---
+
+    /// <summary>
+    /// Horas de ayuno antes del vuelo de un acuario: el parámetro general (mínimo 48) o más si alguna de sus especies es de
+    /// una zona que pide más (la Roja, 60 h).
+    /// </summary>
+    public static int HorasAyunoVuelo(int general, IEnumerable<SanidadExistenciaFila> especies) =>
+        Math.Max(general, especies.Select(e => e.ZonaHorasAyuno ?? 0).DefaultIfEmpty(0).Max());
+
+    /// <summary>Zona más estricta del acuario (roja &gt; amarilla &gt; verde), para la insignia.</summary>
+    public static string? ZonaDominante(IEnumerable<SanidadExistenciaFila> especies) =>
+        especies.Select(e => e.ZonaColor).Where(c => c is not null)
+            .OrderBy(c => c switch { ColoresZona.Roja => 0, ColoresZona.Amarilla => 1, _ => 2 })
+            .FirstOrDefault();
+
+    // --- Fortalecimiento ---
+
+    /// <summary>
+    /// Planes de fortalecimiento de una especie: los propios si tiene; si no, los de su grupo; si no, los de su zona.
+    /// Solo los activos.
+    /// </summary>
+    public static IReadOnlyList<PlanFortalecimientoFila> FortalecimientoDe(
+        Guid productoId, Guid grupoId, Guid? zonaId, IReadOnlyList<PlanFortalecimientoFila> planes)
+    {
+        var activos = planes.Where(p => p.Activo).ToList();
+        var propios = activos.Where(p => p.ProductoId == productoId).ToList();
+        if (propios.Count > 0)
+        {
+            return propios;
+        }
+
+        var grupo = activos.Where(p => p.GrupoId == grupoId).ToList();
+        return grupo.Count > 0 ? grupo : zonaId is null ? [] : [.. activos.Where(p => p.ZonaId == zonaId)];
+    }
+
+    /// <summary>Toca el día <paramref name="fecha"/>: cada N días contados desde la llegada (el día de llegada cuenta).</summary>
+    public static bool TocaFortalecer(int cadaDias, DateOnly llegada, DateOnly fecha) =>
+        fecha >= llegada && (fecha.DayNumber - llegada.DayNumber) % Math.Max(1, cadaDias) == 0;
 
     /// <summary>Redondeo práctico por unidad: lo que un operario puede medir.</summary>
     public static decimal Redondear(decimal valor, string unidad) => unidad switch
@@ -60,8 +149,8 @@ public static class ReglasSanidad
                 var cantidad = medicamento is null
                     ? null
                     : Dosis(medicamento.TipoDosis, medicamento.DosisCantidad, medicamento.DosisBase, litros, medicamento.Unidad);
-                var nota = medicamento is { TipoDosis: TiposDosis.PorAlimento }
-                    ? Unir(paso.Nota, $"En el alimento: {Numero(medicamento.DosisCantidad)} {medicamento.Unidad} por cada {Numero(medicamento.DosisBase)} g.")
+                var nota = medicamento is { TipoDosis: TiposDosis.PorAlimento, DosisCantidad: { } porAlimento }
+                    ? Unir(paso.Nota, $"En el alimento: {Numero(porAlimento)} {medicamento.Unidad} por cada {Numero(medicamento.DosisBase)} g.")
                     : paso.Nota;
                 resultado.Add(new AplicacionNueva(
                     inicio.AddDays(paso.Dia - 1), paso.Dia, orden++, paso.Accion!, paso.MedicamentoId,
@@ -158,19 +247,21 @@ public static class ReglasSanidad
 
     /// <summary>
     /// Protocolo aprobado que mejor encaja con el lote. Un criterio fijado que no coincide descarta el protocolo;
-    /// entre los que quedan gana el más específico (producto &gt; grupo &gt; centro de acopio &gt; cuenca). Uno sin
-    /// criterios aplica a todo. Un borrador nunca se sugiere.
+    /// entre los que quedan gana el más específico (producto &gt; grupo &gt; zona &gt; centro de acopio &gt; cuenca). Uno sin
+    /// criterios aplica a todo. Un borrador nunca se sugiere. Por defecto solo los preventivos (profilaxis de llegada).
     /// </summary>
     public static ProtocoloFila? Sugerir(
-        IReadOnlyList<ProtocoloFila> protocolos, Guid productoId, Guid grupoId, Guid? centroAcopioId, Guid? cuencaId) =>
+        IReadOnlyList<ProtocoloFila> protocolos, Guid productoId, Guid grupoId, Guid? centroAcopioId, Guid? cuencaId,
+        Guid? zonaId = null, string tipo = TiposProtocolo.Preventivo) =>
         protocolos
-            .Where(p => p.Estado == EstadosProtocolo.Aprobado)
+            .Where(p => p.Estado == EstadosProtocolo.Aprobado && p.Tipo == tipo)
             .Where(p => (p.ProductoId is null || p.ProductoId == productoId)
                         && (p.GrupoId is null || p.GrupoId == grupoId)
+                        && (p.ZonaId is null || p.ZonaId == zonaId)
                         && (p.CentroAcopioId is null || p.CentroAcopioId == centroAcopioId)
                         && (p.CuencaId is null || p.CuencaId == cuencaId))
-            .OrderByDescending(p => (p.ProductoId is null ? 0 : 8) + (p.GrupoId is null ? 0 : 4) + (p.CentroAcopioId is null ? 0 : 2)
-                                    + (p.CuencaId is null ? 0 : 1))
+            .OrderByDescending(p => (p.ProductoId is null ? 0 : 16) + (p.GrupoId is null ? 0 : 8) + (p.ZonaId is null ? 0 : 4)
+                                    + (p.CentroAcopioId is null ? 0 : 2) + (p.CuencaId is null ? 0 : 1))
             .ThenBy(p => p.Codigo, StringComparer.Ordinal)
             .FirstOrDefault();
 
@@ -213,6 +304,11 @@ public static class ReglasSanidad
 
         return null;
     }
+
+    /// <summary>Medicamentos sin dosis (pendientes del veterinario) usados en pasos de medicar: no se aprueban ni se aplican.</summary>
+    public static IReadOnlyList<string> SinDosis(IEnumerable<PasoRequest> pasos, IReadOnlyDictionary<Guid, MedicamentoFila> medicamentos) =>
+        [.. pasos.Where(p => p.Accion == AccionesSanidad.Medicar && p.MedicamentoId is { } id && medicamentos.TryGetValue(id, out var m) && m.SinDosis)
+            .Select(p => medicamentos[p.MedicamentoId!.Value].Nombre).Distinct().Order()];
 
     /// <summary>Medicamentos incompatibles entre sí dentro de una misma lista (aviso, no bloqueo).</summary>
     public static IReadOnlyList<(MedicamentoFila A, MedicamentoFila B)> Incompatibles(IReadOnlyList<MedicamentoFila> usados)

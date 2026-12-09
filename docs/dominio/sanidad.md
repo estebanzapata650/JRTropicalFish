@@ -1,7 +1,7 @@
 # Sanidad: medicación, cuarentena y alimentación
 
-> Estado: **fase 1 implementada** (2026-11-22). Fase 2: **fichas técnicas importadas del PDF** (2026-11-26);
-> pendiente el planificador semanal.
+> Estado: **fase 1 implementada** (2026-11-22). Fase 2: **fichas técnicas importadas del PDF** (2026-11-26) y
+> **planificador semanal** (2026-12-09).
 
 ## De dónde salen los datos
 
@@ -114,9 +114,81 @@ peces ÷ 100. «Alimentado» registra la toma (quién y cuándo).
 - Estados: `borrador → aprobado`; `borrador`/`aprobado` → `inactivo` → `borrador`.
 - Aprobar exige `sanidad:aprobar-protocolo`, días de cuarentena y al menos un paso.
 - **Editar uno aprobado lo devuelve a borrador.**
-- Criterios opcionales: producto, grupo, centro de acopio (procedencia) y cuenca. Un criterio fijado que no
+- Tipo: preventivo, tratamiento (puede apuntar a una enfermedad) o fortalecimiento.
+- Aprobar exige que todo medicamento de un paso `medicar` tenga dosis.
+- Criterios opcionales: producto, grupo, zona, centro de acopio (procedencia) y cuenca. Un criterio fijado que no
   coincide descarta el protocolo. Entre los que quedan se sugiere el más específico
-  (producto > grupo > centro > cuenca). Un protocolo sin criterios aplica a todo.
+  (producto > grupo > zona > centro > cuenca). Un protocolo sin criterios aplica a todo.
+
+## Manejo de los peces: EXPRESS-5 (2026-12-09)
+
+Propuesta del jefe de bodega para bajar el DOA (`docs/excelBD`, EXPRESS-5: ficha de control de lote, póster «Estación
+Cero Cálculos» y presentación). Todo lo sembrado es **editable** y **nada queda aprobado**: las dosis las fija el veterinario.
+
+### Medicación en secciones
+
+La sección sale del **tipo de producto** del medicamento (`ReglasSanidad.Seccion`):
+
+| Sección | Tipos de producto |
+|---|---|
+| Preventiva (hongos y bacterias) | antibacteriano, antifúngico, antiparasitario externo |
+| Tratamientos | antiparasitario interno (contra enfermedades diagnosticadas) |
+| Fortalecimiento | vitamina, mineral, probiótico |
+| Agua y empaque | acondicionador, sedante |
+
+- Un medicamento puede quedar **sin dosis** («Dosis pendiente del veterinario»). No se puede **aprobar** un protocolo ni
+  iniciar un tratamiento que lo use en un paso `medicar`, y no entra en los aditivos de empaque.
+- Sembrados sin dosis: AMONIO (secuestrador de amoníaco, kit azul), HUMICO (ácidos húmicos, kit café), EUGENOL (sedante,
+  kit blanco) y VITCB (vitamina C + complejo B). Kits de los existentes: PRAZI amarillo, FMC naranja, METRO morado.
+
+### Kits de color y factor del acuario («Cero Cálculos»)
+
+- **Factor** = litros / 50, redondeado a medias medidas, mínimo 0,5 (`ReglasSanidad.Factor`). Sin litraje: «sin litraje».
+- **1 medida** = la dosis para 50 L (dosis × 50 / base). Mi día muestra «Kit Morado × 1,5 medidas (1 medida = …)» junto a la
+  dosis calculada. El kit siempre lleva su nombre escrito (nunca solo el color; tokens `--kit-*`).
+
+### Enfermedades (`/sanidad/enfermedades`)
+
+Catálogo sembrado de los reportes AQUAVET con la **pauta literal** de cada reporte y su fuente: Camallanus cotti, trematodos
+enquistados (Clinostomum), Spironucleus/Hexamita, Piscinoodinium (Oodinium), Epistylis, Ichthyobodo, «Parspina» y bacterias
+cocos/espiroquetas. **Válido solo para el grupo muestreado**: es referencia para el veterinario, no una dosis del sistema.
+El tratamiento guarda la enfermedad (además del diagnóstico libre) y el protocolo de tratamiento puede apuntar a una.
+
+### Zonas de manejo (`/sanidad/zonas`)
+
+| Zona | Ayuno pre-vuelo | Temperatura | pH | Grupos sembrados |
+|---|---|---|---|---|
+| Roja | 60 h | 28–29 °C | 5,5–6,2 | PT (rayas); excepción *Pterophyllum altum* |
+| Amarilla | 48 h | 27–28 °C | 6,2–6,8 | CO, TE, CC, AP |
+| Verde | 48 h | 27–28 °C | 6,2–6,8 | CF, LO |
+
+- Zona efectiva de una especie: la del **producto** (excepción) o, si no tiene, la de su **grupo**. CH, CR, OT, PC y ST
+  quedan sin zona para que bodega las asigne.
+- **Ayuno pre-vuelo por acuario** = máximo entre el parámetro general (48 h mínimo) y las horas de las zonas de sus especies.
+  Lo usan Mi día, el tablero y el planificador. La zona del acuario es la más estricta de sus especies.
+- Los protocolos tienen **zona** como criterio de sugerencia: producto 16 > grupo 8 > zona 4 > centro 2 > cuenca 1.
+
+### Fortalecimiento
+
+- **Planes de fortalecimiento**: un medicamento de tipo vitamina, mineral o probiótico, por zona, grupo o especie (gana lo
+  más específico: especie > grupo > zona), vía agua o alimento, cada *n* días desde la llegada del lote.
+- Por la vía alimento **no se da en ayuno**. Mi día tiene el bloque «Fortalecimiento» con **Hecho** (uno por acuario, plan y
+  día); el planificador lo muestra en la celda.
+- **No hay planes sembrados**: ningún documento trae minerales ni probióticos concretos.
+
+### Protocolo PRT-002 «EXPRESS-5 (5 días)»
+
+Preventivo, en **borrador**: D1 ayuno + PRAZI (o kit naranja según zona), D2 METRO, D3 cambio de agua 30 %, D4 PRAZI
+(segundo pulso), D5 ayuno. Lo que no tiene dosis va como observación. El veterinario lo completa y lo aprueba.
+
+### Discrepancias con los documentos
+
+| Documento | Dice | El sistema |
+|---|---|---|
+| EXPRESS-5 | Ayuno de 24 h antes del vuelo | Se mantiene la regla firme: 48 h mínimo (60 h en zona roja) |
+| EXPRESS-5 | «1 medida» sin dosis | La medida sale de la dosis del veterinario; sin dosis no se calcula |
+| EXPRESS-5 | *Panaque suttonorum* en zona roja | No está en el catálogo; no se marcó otra especie de Panaque |
+| Reportes AQUAVET | Fechas y encabezados que no siempre coinciden con el nombre del archivo | Se citó la fuente tal cual |
 
 ## Reservas de despacho (cierra el hueco «confirmar no reserva»)
 
@@ -133,14 +205,40 @@ peces ÷ 100. «Alimentado» registra la toma (quién y cuándo).
 
 | Pantalla | Para qué |
 |---|---|
-| **Mi día** | Celular del operario, botones de al menos 48 px. Tiene cuatro bloques: llegadas (ubicar e iniciar la profilaxis sugerida), medicación con la dosis ya calculada, ronda de alimentación en verde y rojo, y salidas de hoy y mañana. |
+| **Mi día** | Celular del operario, botones de al menos 48 px. Tiene cinco bloques: llegadas (ubicar e iniciar la profilaxis sugerida), medicación con la dosis ya calculada y el kit, ronda de alimentación en verde y rojo, fortalecimiento y salidas de hoy y mañana. |
 | **Tablero de acuarios** | Kanban `components/Tablero.tsx` en escritorio; chips por columna en móvil. Arrastrar solo hace la operación real: iniciar un protocolo, ubicar o terminar un tratamiento. |
 | **Tratamientos** | Ficha con las aplicaciones, terminar y cancelar, reporte PDF e historial. |
 | **Protocolos** | Pasos por día, aprobación. |
-| **Medicamentos** | Catálogo con dosis de referencia, fuente e incompatibles. |
+| **Medicamentos** | Catálogo por sección (preventiva, tratamientos, fortalecimiento, agua y empaque) con dosis de referencia, kit, fuente e incompatibles. |
+| **Enfermedades** | Catálogo de los reportes AQUAVET con la pauta literal. |
+| **Zonas y fortalecimiento** | Zonas de manejo, zona por grupo y por especie, planes de fortalecimiento. |
 | **Alimentos y dietas** | Alimentos y dietas por grupo o por especie. |
 | **Fichas técnicas** | Ficha por especie. |
+| **Planificador semanal** | Acuarios × lunes a domingo (ver abajo). PDF y Excel con el formato comercial. |
 | **Configuración** | Horas de ayuno pre-vuelo y responsable de cada acuario. |
+
+## Planificador semanal (`/sanidad/planificador`)
+
+Solo lectura; se calcula en `Application/Sanidad/PlanificadorSanidad.cs` con lo que ya está en el sistema, sin
+inventar dosis ni dietas:
+
+- **Ayunos** como intervalos de tiempo recortados a cada día (Bogotá):
+  - **vuelo**: desde las horas de ayuno del acuario (parámetro o zona, lo mayor) antes de la salida hasta la salida, por cada pedido con reservas en el acuario;
+  - **llegada**: desde la llegada del lote hasta las horas de ayuno de su ficha;
+  - **tratamiento**: los días de un tratamiento activo que requiere ayuno y los pasos de ayuno.
+
+  Un día cubierto entero es **No alimentar**; si el ayuno empieza o termina ese día es **parcial** («Ayuno desde 14:00»).
+- **Alimentación**: la ración de la dieta con los peces que siguen ese día (después de la salida del vuelo ya no cuentan
+  los reservados). Sin dieta: «sin dieta» y un aviso, nunca una ración inventada. Alimento medicado si el tratamiento lo
+  usa.
+- **Medicación, cambios de agua y observaciones**: las aplicaciones ya programadas del tratamiento, con la dosis
+  calculada (sin litraje: «dosis sin calcular»). Se marcan hechas o no hechas en Mi día.
+- **Retiro**: los días entre el fin del tratamiento y la liberación («no reservar»).
+- **Llegadas**: fila arriba de los acuarios con los pedidos a proveedor en camino por fecha estimada («Llega Leticia · 900
+  peces»). La procedencia es el centro de acopio de sus especies (sin centro, el proveedor). Al tocarla se ve el pedido con
+  cada especie, su procedencia y los peces que faltan por llegar. Los sin fecha o atrasados van en una lista aparte.
+- Semanas: la actual y las 4 siguientes. Filtros por responsable, acuario y «solo con ayuno, medicación o vuelo».
+  En el celular se elige el día; en escritorio se ve la semana con la columna del acuario fija.
 
 ## Permisos
 
@@ -166,10 +264,9 @@ Plantillas de perfil:
 ## Pendiente
 
 - **Fase 2**:
-  - planificador semanal (acuarios × lunes a domingo con alimentación, cambios de agua, medicación y ayunos
-    proyectados por los vuelos);
   - inventario y costo de insumos.
 - **Con el veterinario**: días y pasos del protocolo de llegada (y por procedencia, p. ej. Leticia/Inírida),
   tiempos de retiro, incompatibles y sensibilidad química por especie.
-- **Con bodega**: litraje de los acuarios (hoy solo 3 de los activos lo tienen), dietas por grupo y responsables.
+- **Con el veterinario (EXPRESS-5)**: dosis de AMONIO, HUMICO, EUGENOL y VITCB; aprobar PRT-002; planes de fortalecimiento.
+- **Con bodega**: zona de los grupos CH, CR, OT, PC y ST; litraje de los acuarios (hoy solo 3 de los activos lo tienen), dietas por grupo y responsables.
 - Los pedidos nacionales sin embarque no tienen hora de salida: se reservan, pero no generan ayuno.

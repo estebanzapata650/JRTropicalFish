@@ -28,6 +28,7 @@ import {
   fechaCorta,
   horaCorta,
   num,
+  textoFactor,
   type TableroSanidad,
   type Tarjeta,
 } from "@/lib/sanidad";
@@ -36,6 +37,7 @@ import {
   crearTratamientoAction,
   ubicarAction,
 } from "../actions";
+import { InsigniaZona } from "../Insignias";
 
 type ProtocoloOpcion = { id: string; nombre: string; dias: number | null };
 type AcuarioOpcion = { id: string; codigo: string };
@@ -359,7 +361,14 @@ function TarjetaAcuario({
       </div>
       {t.acuarioId ? (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-texto-suave">
-          {t.litros ? <span>{num(t.litros, 0)} L</span> : null}
+          <InsigniaZona color={t.zona} corta />
+          <span>
+            {t.litros ? `${num(t.litros, 0)} L · ` : ""}
+            {textoFactor(t.factor)}
+          </span>
+          {t.horasAyunoVuelo && t.horasAyunoVuelo > 48 ? (
+            <span>Ayuno {t.horasAyunoVuelo} h</span>
+          ) : null}
           <span className="inline-flex items-center gap-1">
             <UserRound className="size-3" aria-hidden />{" "}
             {t.responsable ?? "Sin responsable"}

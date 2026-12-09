@@ -19,7 +19,8 @@ public class SanidadMaestrosController(SanidadMaestrosService service, ServicioA
     [
         SanidadMaestrosService.EntidadMedicamento, SanidadMaestrosService.EntidadAlimento, SanidadMaestrosService.EntidadDieta,
         SanidadMaestrosService.EntidadFicha, SanidadMaestrosService.EntidadProtocolo, SanidadMaestrosService.EntidadParametros,
-        SanidadService.EntidadTratamiento,
+        SanidadService.EntidadTratamiento, SanidadMaestrosService.EntidadZona, SanidadMaestrosService.EntidadEnfermedad,
+        SanidadMaestrosService.EntidadPlanFortalecimiento,
     ];
 
     [HttpGet("medicamentos")]
@@ -125,6 +126,61 @@ public class SanidadMaestrosController(SanidadMaestrosService service, ServicioA
     public async Task<IActionResult> Responsable(Guid id, AsignarResponsableRequest r, CancellationToken ct) =>
         (await service.AsignarResponsableAsync(id, r.ResponsableId, ct)).ARespuesta();
 
+    [HttpGet("zonas")]
+    [RequierePermiso(Permisos.SanidadLeer)]
+    public async Task<IActionResult> Zonas(CancellationToken ct) => Ok(await service.ZonasAsync(ct));
+
+    [HttpPost("zonas")]
+    [RequierePermiso(Permisos.SanidadGestionar)]
+    public async Task<IActionResult> CrearZona(GuardarZonaRequest r, CancellationToken ct) => Creado(await service.GuardarZonaAsync(null, r, ct));
+
+    [HttpPut("zonas/{id:guid}")]
+    [RequierePermiso(Permisos.SanidadGestionar)]
+    public async Task<IActionResult> EditarZona(Guid id, GuardarZonaRequest r, CancellationToken ct) =>
+        Creado(await service.GuardarZonaAsync(id, r, ct));
+
+    [HttpGet("zonas/asignacion")]
+    [RequierePermiso(Permisos.SanidadLeer)]
+    public async Task<IActionResult> AsignacionZonas(CancellationToken ct) => Ok(await service.AsignacionZonasAsync(ct));
+
+    [HttpPut("grupos/{id:guid}/zona")]
+    [RequierePermiso(Permisos.SanidadGestionar)]
+    public async Task<IActionResult> ZonaGrupo(Guid id, AsignarZonaRequest r, CancellationToken ct) =>
+        (await service.AsignarZonaGrupoAsync(id, r, ct)).ARespuesta();
+
+    [HttpPut("productos/{id:guid}/zona")]
+    [RequierePermiso(Permisos.SanidadGestionar)]
+    public async Task<IActionResult> ZonaProducto(Guid id, AsignarZonaRequest r, CancellationToken ct) =>
+        (await service.AsignarZonaProductoAsync(id, r, ct)).ARespuesta();
+
+    [HttpGet("enfermedades")]
+    [RequierePermiso(Permisos.SanidadLeer)]
+    public async Task<IActionResult> Enfermedades(CancellationToken ct) => Ok(await service.EnfermedadesAsync(ct));
+
+    [HttpPost("enfermedades")]
+    [RequierePermiso(Permisos.SanidadGestionar)]
+    public async Task<IActionResult> CrearEnfermedad(GuardarEnfermedadRequest r, CancellationToken ct) =>
+        Creado(await service.GuardarEnfermedadAsync(null, r, ct));
+
+    [HttpPut("enfermedades/{id:guid}")]
+    [RequierePermiso(Permisos.SanidadGestionar)]
+    public async Task<IActionResult> EditarEnfermedad(Guid id, GuardarEnfermedadRequest r, CancellationToken ct) =>
+        Creado(await service.GuardarEnfermedadAsync(id, r, ct));
+
+    [HttpGet("fortalecimiento")]
+    [RequierePermiso(Permisos.SanidadLeer)]
+    public async Task<IActionResult> Fortalecimiento(CancellationToken ct) => Ok(await service.PlanesFortalecimientoAsync(ct));
+
+    [HttpPost("fortalecimiento")]
+    [RequierePermiso(Permisos.SanidadGestionar)]
+    public async Task<IActionResult> CrearFortalecimiento(GuardarPlanFortalecimientoRequest r, CancellationToken ct) =>
+        Creado(await service.GuardarPlanFortalecimientoAsync(null, r, ct));
+
+    [HttpPut("fortalecimiento/{id:guid}")]
+    [RequierePermiso(Permisos.SanidadGestionar)]
+    public async Task<IActionResult> EditarFortalecimiento(Guid id, GuardarPlanFortalecimientoRequest r, CancellationToken ct) =>
+        Creado(await service.GuardarPlanFortalecimientoAsync(id, r, ct));
+
     [HttpGet("historial/{entidad}/{id:guid}")]
     [RequierePermiso(Permisos.SanidadLeer)]
     public async Task<IActionResult> Historial(string entidad, Guid id, CancellationToken ct) =>
@@ -220,6 +276,11 @@ public class SanidadOperacionController(SanidadService service) : ControllerBase
     public async Task<IActionResult> Alimentar(RegistrarAlimentacionRequest r, CancellationToken ct) =>
         (await service.RegistrarAlimentacionAsync(r, ct)).ARespuesta();
 
+    [HttpPost("fortalecimiento/registro")]
+    [RequierePermiso(Permisos.SanidadOperar)]
+    public async Task<IActionResult> Fortalecer(RegistrarFortalecimientoRequest r, CancellationToken ct) =>
+        (await service.RegistrarFortalecimientoAsync(r, ct)).ARespuesta();
+
     [HttpGet("reservas/pedido/{pedidoId:guid}")]
     [RequierePermiso(Permisos.InventarioLeer)]
     public async Task<IActionResult> Reservas(Guid pedidoId, CancellationToken ct) => (await service.ReservasPedidoAsync(pedidoId, ct)).ARespuesta();
@@ -229,4 +290,24 @@ public class SanidadOperacionController(SanidadService service) : ControllerBase
     [RequierePermiso(Permisos.PedidosDespachar)]
     public async Task<IActionResult> FijarReserva(FijarReservaRequest r, CancellationToken ct) =>
         (await service.FijarReservaAsync(r, ct)).ARespuesta();
+}
+
+/// <summary>Planificador semanal: acuarios × lunes a domingo (alimentación, ayunos, medicación, cambios de agua, vuelos).</summary>
+[ApiController]
+[Route("api/v1/sanidad/planificador")]
+public class SanidadPlanificadorController(PlanificadorService service) : ControllerBase
+{
+    /// <param name="semana">Cualquier día de la semana (yyyy-MM-dd); sin valor, la semana actual.</param>
+    [HttpGet]
+    [RequierePermiso(Permisos.SanidadLeer)]
+    public async Task<IActionResult> Semana([FromQuery] DateOnly? semana, CancellationToken ct) => Ok(await service.SemanaAsync(semana, ct));
+
+    /// <param name="formato"><c>pdf</c> o <c>excel</c>.</param>
+    [HttpGet("{formato:regex(^(pdf|excel)$)}")]
+    [RequierePermiso(Permisos.SanidadLeer)]
+    public async Task<IActionResult> Archivo(string formato, [FromQuery] DateOnly? semana, [FromQuery] Guid? responsableId, CancellationToken ct)
+    {
+        var archivo = await service.ArchivoAsync(semana, responsableId, formato == "excel", ct);
+        return File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
+    }
 }

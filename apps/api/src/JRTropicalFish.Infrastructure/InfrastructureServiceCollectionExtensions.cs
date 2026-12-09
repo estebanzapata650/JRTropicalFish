@@ -142,6 +142,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ISanidadRepository, SanidadRepository>();
         services.AddScoped<SanidadMaestrosService>();
         services.AddScoped<SanidadService>();
+        services.AddScoped<PlanificadorService>();
 
         return services;
     }

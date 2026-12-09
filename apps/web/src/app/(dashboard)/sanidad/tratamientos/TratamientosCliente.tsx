@@ -33,6 +33,7 @@ import {
   num,
   unidad,
   type Aplicacion,
+  type Enfermedad,
   type Medicamento,
   type Protocolo,
   type Tratamiento,
@@ -60,6 +61,7 @@ export function TratamientosCliente({
   tratamientos,
   protocolos,
   medicamentos,
+  enfermedades,
   acuarios,
   abiertoId,
   todos,
@@ -69,6 +71,7 @@ export function TratamientosCliente({
   tratamientos: Tratamiento[];
   protocolos: Protocolo[];
   medicamentos: Medicamento[];
+  enfermedades: Enfermedad[];
   acuarios: AcuarioOpcion[];
   abiertoId: string | null;
   todos: boolean;
@@ -218,6 +221,7 @@ export function TratamientosCliente({
           <NuevoTratamiento
             protocolos={protocolos}
             medicamentos={medicamentos}
+            enfermedades={enfermedades}
             acuarios={acuarios}
             gestionar={gestionar}
             onCreado={(id) => {
@@ -325,6 +329,9 @@ function FichaTratamiento({
         <strong>{fechaCorta(t.fechaLiberacion)}</strong>
         {activo ? " (si se termina a tiempo)" : ""}.
       </p>
+      {t.enfermedadNombre ? (
+        <p className="text-sm text-texto">Enfermedad: {t.enfermedadNombre}</p>
+      ) : null}
       {t.diagnostico ? (
         <p className="text-sm text-texto">Diagnóstico: {t.diagnostico}</p>
       ) : null}
@@ -568,12 +575,14 @@ function FichaTratamiento({
 function NuevoTratamiento({
   protocolos,
   medicamentos,
+  enfermedades,
   acuarios,
   gestionar,
   onCreado,
 }: {
   protocolos: Protocolo[];
   medicamentos: Medicamento[];
+  enfermedades: Enfermedad[];
   acuarios: AcuarioOpcion[];
   gestionar: boolean;
   onCreado: (id: string) => void;
@@ -590,6 +599,16 @@ function NuevoTratamiento({
   const [inicio, setInicio] = useState("");
   const [dias, setDias] = useState("");
   const [diagnostico, setDiagnostico] = useState("");
+  const [enfermedadId, setEnfermedadId] = useState("");
+  const enfermedad = enfermedades.find((e) => e.id === enfermedadId);
+  // Con enfermedad elegida, primero los protocolos de tratamiento contra ella.
+  const ordenados = enfermedadId
+    ? [...protocolos].sort(
+        (a, b) =>
+          Number(b.enfermedadId === enfermedadId) -
+          Number(a.enfermedadId === enfermedadId),
+      )
+    : protocolos;
   const [nota, setNota] = useState("");
   const [pasos, setPasos] = useState<PasoEditable[]>([pasoVacio()]);
   const manual = origen === "manual";
@@ -603,6 +622,7 @@ function NuevoTratamiento({
         protocoloId: manual ? null : origen,
         motivo: manual ? motivo : null,
         diagnostico: diagnostico.trim() || null,
+        enfermedadId: enfermedadId || null,
         fechaInicio: inicio || null,
         dias: manual && dias ? Number(dias) : null,
         pasos: manual ? pasos.map(pasoParaApi) : null,
@@ -688,9 +708,12 @@ function NuevoTratamiento({
             value={origen}
             onChange={(e) => setOrigen(e.target.value)}
           >
-            {protocolos.map((p) => (
+            {ordenados.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.codigo} · {p.nombre}
+                {enfermedadId && p.enfermedadId === enfermedadId
+                  ? " (para esta enfermedad)"
+                  : ""}
               </option>
             ))}
             {gestionar ? (
@@ -743,6 +766,31 @@ function NuevoTratamiento({
             </Campo>
           </>
         ) : null}
+        <CampoAncho>
+          <Campo
+            label="Enfermedad"
+            htmlFor="trat-enfermedad"
+            hint={
+              enfermedad
+                ? enfermedad.medicamentos.length
+                  ? `Reportes AQUAVET: ${enfermedad.medicamentos.map((m) => m.codigo).join(", ")} (válido solo para el grupo muestreado)`
+                  : undefined
+                : "Opcional: el diagnóstico tipificado."
+            }
+          >
+            <SelectorBuscable
+              id="trat-enfermedad"
+              opciones={enfermedades.map((e) => ({ id: e.id, nombre: e.nombre }))}
+              valor={enfermedadId}
+              onChange={(v) => {
+                setEnfermedadId(v);
+                const p = protocolos.find((x) => x.enfermedadId === v);
+                if (p) setOrigen(p.id);
+              }}
+              placeholder="Escribe para buscar…"
+            />
+          </Campo>
+        </CampoAncho>
         <CampoAncho>
           <Campo label="Diagnóstico" htmlFor="trat-diagnostico">
             <input

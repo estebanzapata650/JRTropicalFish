@@ -118,3 +118,30 @@ export async function subirReporteAction(id: string, formData: FormData): Promis
   revalidatePath("/sanidad", "layout");
   return { ok: true };
 }
+
+// --- Zonas, enfermedades y fortalecimiento (EXPRESS-5) ---
+
+export async function guardarZonaAction(id: string | null, datos: Cuerpo) {
+  return ejecutar<{ id: string }>(id ? `${base}/zonas/${id}` : `${base}/zonas`, id ? "PUT" : "POST", datos, "No se pudo guardar la zona.");
+}
+
+export async function asignarZonaAction(tipo: "grupo" | "producto", id: string, zonaId: string | null) {
+  return ejecutar(`${base}/${tipo === "grupo" ? "grupos" : "productos"}/${id}/zona`, "PUT", { zonaId }, "No se pudo asignar la zona.");
+}
+
+export async function guardarEnfermedadAction(id: string | null, datos: Cuerpo) {
+  return ejecutar<{ id: string }>(id ? `${base}/enfermedades/${id}` : `${base}/enfermedades`, id ? "PUT" : "POST", datos, "No se pudo guardar la enfermedad.");
+}
+
+export async function guardarPlanFortalecimientoAction(id: string | null, datos: Cuerpo) {
+  return ejecutar<{ id: string }>(
+    id ? `${base}/fortalecimiento/${id}` : `${base}/fortalecimiento`,
+    id ? "PUT" : "POST",
+    datos,
+    "No se pudo guardar el plan de fortalecimiento.",
+  );
+}
+
+export async function registrarFortalecimientoAction(acuarioId: string, planId: string) {
+  return ejecutar(`${base}/fortalecimiento/registro`, "POST", { acuarioId, planId }, "No se pudo registrar el fortalecimiento.");
+}

@@ -111,3 +111,70 @@ public static class MotivosAyuno
 
     public static readonly IReadOnlyList<string> Todos = [Vuelo, Tratamiento, Llegada];
 }
+
+/// <summary>Qué es un insumo de sanidad. De aquí sale la sección en que se muestra.</summary>
+public static class TiposProductoSanidad
+{
+    public const string AntiparasitarioInterno = "antiparasitario_interno";
+    public const string AntiparasitarioExterno = "antiparasitario_externo";
+    public const string Antibacteriano = "antibacteriano";
+    public const string Antifungico = "antifungico";
+    public const string Vitamina = "vitamina";
+    public const string Mineral = "mineral";
+    public const string Probiotico = "probiotico";
+    public const string Acondicionador = "acondicionador";
+    public const string Sedante = "sedante";
+
+    public static readonly IReadOnlyList<string> Todos =
+        [AntiparasitarioInterno, AntiparasitarioExterno, Antibacteriano, Antifungico, Vitamina, Mineral, Probiotico, Acondicionador, Sedante];
+
+    /// <summary>Los que se usan en un plan de fortalecimiento.</summary>
+    public static readonly IReadOnlyList<string> Fortalecimiento = [Vitamina, Mineral, Probiotico];
+}
+
+/// <summary>Kits de utensilios por color de la estación «Cero Cálculos» (EXPRESS-5).</summary>
+public static class KitsColor
+{
+    public static readonly IReadOnlyList<string> Todos = ["azul", "amarillo", "naranja", "morado", "cafe", "blanco"];
+}
+
+/// <summary>Cada protocolo pertenece a una sección de la medicación.</summary>
+public static class TiposProtocolo
+{
+    public const string Preventivo = "preventivo";
+    public const string Tratamiento = "tratamiento";
+    public const string Fortalecimiento = "fortalecimiento";
+
+    public static readonly IReadOnlyList<string> Todos = [Preventivo, Tratamiento, Fortalecimiento];
+}
+
+public static class ColoresZona
+{
+    public const string Roja = "roja";
+    public const string Amarilla = "amarilla";
+    public const string Verde = "verde";
+
+    public static readonly IReadOnlyList<string> Todos = [Roja, Amarilla, Verde];
+}
+
+public static class TiposEnfermedad
+{
+    public static readonly IReadOnlyList<string> Todos = ["parasito_interno", "parasito_externo", "bacteria", "hongo", "otro"];
+}
+
+public static class ViasFortalecimiento
+{
+    public const string Agua = "agua";
+    public const string Alimento = "alimento";
+
+    public static readonly IReadOnlyList<string> Todas = [Agua, Alimento];
+}
+
+/// <summary>Las secciones de la medicación (se deducen del tipo de producto del medicamento).</summary>
+public static class SeccionesMedicacion
+{
+    public const string Preventiva = "preventiva";
+    public const string Tratamientos = "tratamientos";
+    public const string Fortalecimiento = "fortalecimiento";
+    public const string AguaEmpaque = "agua_empaque";
+}

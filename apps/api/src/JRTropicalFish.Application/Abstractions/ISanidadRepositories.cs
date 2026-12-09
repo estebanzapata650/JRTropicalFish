@@ -39,6 +39,24 @@ public interface ISanidadMaestrosRepository
     Task ActualizarParametrosAsync(ParametrosSanidadInfo p, DateTime fecha, CancellationToken ct = default);
 
     Task AsignarResponsableAsync(Guid acuarioId, Guid? responsableId, DateTime fecha, CancellationToken ct = default);
+
+    Task<IReadOnlyList<ZonaFila>> ZonasAsync(CancellationToken ct = default);
+
+    Task GuardarZonaAsync(ZonaManejo z, bool esNueva, DateTime fecha, CancellationToken ct = default);
+
+    Task<IReadOnlyList<ZonaAsignacionFila>> AsignacionZonasAsync(CancellationToken ct = default);
+
+    Task AsignarZonaGrupoAsync(Guid grupoId, Guid? zonaId, DateTime fecha, CancellationToken ct = default);
+
+    Task AsignarZonaProductoAsync(Guid productoId, Guid? zonaId, DateTime fecha, CancellationToken ct = default);
+
+    Task<IReadOnlyList<EnfermedadFila>> EnfermedadesAsync(CancellationToken ct = default);
+
+    Task GuardarEnfermedadAsync(Enfermedad e, bool esNueva, IReadOnlyList<EnfermedadMedicamentoRequest> medicamentos, DateTime fecha, CancellationToken ct = default);
+
+    Task<IReadOnlyList<PlanFortalecimientoFila>> PlanesFortalecimientoAsync(CancellationToken ct = default);
+
+    Task GuardarPlanFortalecimientoAsync(PlanFortalecimiento p, bool esNuevo, DateTime fecha, CancellationToken ct = default);
 }
 
 /// <summary>Tratamientos, aplicaciones, alimentación, reservas y las lecturas del tablero.</summary>
@@ -73,4 +91,9 @@ public interface ISanidadRepository
     Task<IReadOnlyList<TratamientoVigenteFila>> TratamientosVigentesAsync(DateOnly hoy, CancellationToken ct = default);
 
     Task<IReadOnlyList<SanidadReservaFila>> ReservasAsync(CancellationToken ct = default);
+
+    Task<IReadOnlyList<RegistroFortalecimientoFila>> RegistrosFortalecimientoAsync(DateOnly desde, DateOnly hasta, CancellationToken ct = default);
+
+    /// <summary>Registra el fortalecimiento del día (idempotente: si ya estaba, no hace nada).</summary>
+    Task RegistrarFortalecimientoAsync(Guid acuarioId, Guid planId, DateOnly fecha, Operador operador, DateTime registrado, CancellationToken ct = default);
 }

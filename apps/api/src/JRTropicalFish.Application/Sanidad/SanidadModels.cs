@@ -13,7 +13,7 @@ public sealed record MedicamentoFila(
     string? Presentacion,
     string Unidad,
     string TipoDosis,
-    decimal DosisCantidad,
+    decimal? DosisCantidad,
     decimal? DosisMaxima,
     decimal DosisBase,
     int? ExposicionMinutos,
@@ -23,8 +23,16 @@ public sealed record MedicamentoFila(
     string? Contraindicaciones,
     string? Fuente,
     bool Activo,
+    string TipoProducto,
+    string? KitColor,
     [property: JsonIgnore] string? IncompatiblesTexto)
 {
+    /// <summary>Sección de la medicación a la que pertenece (preventiva, tratamientos, fortalecimiento, agua y empaque).</summary>
+    public string Seccion => ReglasSanidad.Seccion(TipoProducto);
+
+    /// <summary>Sin dosis = pendiente del veterinario: no se usa en un protocolo aprobado ni en un tratamiento.</summary>
+    public bool SinDosis => DosisCantidad is null;
+
     /// <summary>Ids de los medicamentos que no se combinan con este (la función los devuelve separados por coma).</summary>
     public Guid[] Incompatibles { get; init; } =
         string.IsNullOrEmpty(IncompatiblesTexto) ? [] : [.. IncompatiblesTexto.Split(',').Select(Guid.Parse)];
@@ -95,7 +103,12 @@ public sealed record ProtocoloFila(
     int AyunoInicialHoras,
     string? AprobadoPor,
     DateTime? AprobadoEn,
-    int Pasos);
+    int Pasos,
+    string Tipo,
+    Guid? ZonaId,
+    string? ZonaNombre,
+    Guid? EnfermedadId,
+    string? EnfermedadNombre);
 
 public sealed record ProtocoloPasoFila(
     Guid Id,
@@ -128,7 +141,9 @@ public sealed record TratamientoFila(
     int Aplicaciones,
     int Registradas,
     string? CreadoPor,
-    DateTime CreadoEn)
+    DateTime CreadoEn,
+    Guid? EnfermedadId,
+    string? EnfermedadNombre)
 {
     public bool TieneReporte => ReporteClave is not null;
 }
@@ -153,7 +168,12 @@ public sealed record AplicacionFila(
     string Estado,
     string? Nota,
     string? UsuarioNombre,
-    DateTime? RegistradoEn);
+    DateTime? RegistradoEn,
+    string? KitColor)
+{
+    /// <summary>Lo que dice el kit de la estación «Cero Cálculos» («Kit Morado × 1,5 medidas»); lo llena el servicio.</summary>
+    public string? Medidas { get; init; }
+}
 
 public sealed record TratamientoDetalle(TratamientoFila Tratamiento, IReadOnlyList<AplicacionFila> Aplicaciones);
 
@@ -186,7 +206,10 @@ public sealed record SanidadExistenciaFila(
     string Condicion,
     int Cantidad,
     DateTime Llegada,
-    int AyunoLlegadaHoras);
+    int AyunoLlegadaHoras,
+    Guid? ZonaId,
+    string? ZonaColor,
+    int? ZonaHorasAyuno);
 
 public sealed record TratamientoVigenteFila(
     Guid Id,
@@ -223,7 +246,7 @@ public sealed record GuardarMedicamentoRequest(
     string? Presentacion,
     string? Unidad,
     string? TipoDosis,
-    decimal DosisCantidad,
+    decimal? DosisCantidad,
     decimal? DosisMaxima,
     decimal DosisBase,
     int? ExposicionMinutos,
@@ -233,7 +256,9 @@ public sealed record GuardarMedicamentoRequest(
     string? Contraindicaciones,
     string? Fuente,
     bool Activo,
-    IReadOnlyList<Guid>? Incompatibles);
+    IReadOnlyList<Guid>? Incompatibles,
+    string? TipoProducto,
+    string? KitColor);
 
 public sealed record GuardarAlimentoRequest(string? Codigo, string? Nombre, string? Tipo, string? Unidad, bool Activo);
 
@@ -265,7 +290,10 @@ public sealed record GuardarProtocoloRequest(
     Guid? CuencaId,
     int? DiasCuarentena,
     int AyunoInicialHoras,
-    IReadOnlyList<PasoRequest>? Pasos);
+    IReadOnlyList<PasoRequest>? Pasos,
+    string? Tipo = null,
+    Guid? ZonaId = null,
+    Guid? EnfermedadId = null);
 
 public sealed record CambiarEstadoRequest(string? EstadoActual, string? Estado);
 
@@ -278,7 +306,8 @@ public sealed record CrearTratamientoRequest(
     DateOnly? FechaInicio,
     int? Dias,
     IReadOnlyList<PasoRequest>? Pasos,
-    string? Nota);
+    string? Nota,
+    Guid? EnfermedadId = null);
 
 public sealed record RegistrarAplicacionRequest(decimal? Cantidad, string? Nota);
 
@@ -331,7 +360,10 @@ public sealed record TarjetaSanidad(
     VueloAcuario? Vuelo,
     DateTime? Llegada,
     DateOnly? FechaEstimada,
-    string? Detalle);
+    string? Detalle,
+    string? Zona = null,
+    decimal? Factor = null,
+    int? HorasAyunoVuelo = null);
 
 public sealed record TableroSanidad(int HorasAyunoVuelo, IReadOnlyList<TarjetaSanidad> Tarjetas);
 
@@ -385,4 +417,116 @@ public sealed record MiDia(
     IReadOnlyList<AplicacionFila> Medicacion,
     IReadOnlyList<RondaAlimentacion> Alimentacion,
     IReadOnlyList<SalidaHoy> Salidas,
-    IReadOnlyList<string> Avisos);
+    IReadOnlyList<string> Avisos,
+    IReadOnlyList<FortalecimientoHoy> Fortalecimiento);
+
+/// <summary>Un plan de fortalecimiento que toca hoy en un acuario.</summary>
+public sealed record FortalecimientoHoy(
+    Guid AcuarioId,
+    string AcuarioCodigo,
+    Guid PlanId,
+    string MedicamentoNombre,
+    string TipoProducto,
+    string Via,
+    string Para,
+    decimal? Dosis,
+    string? Unidad,
+    string? Indicacion,
+    bool Bloqueado,
+    bool Hecho,
+    string? UsuarioNombre);
+
+// --- Zonas, enfermedades y fortalecimiento (EXPRESS-5) ---
+
+public sealed record ZonaFila(
+    Guid Id,
+    string Codigo,
+    string Nombre,
+    string Color,
+    int HorasAyunoVuelo,
+    decimal? TemperaturaMin,
+    decimal? TemperaturaMax,
+    decimal? PhMin,
+    decimal? PhMax,
+    string? Descripcion,
+    bool Activo,
+    int Grupos,
+    int Productos);
+
+public sealed record GuardarZonaRequest(
+    string? Codigo,
+    string? Nombre,
+    string? Color,
+    int HorasAyunoVuelo,
+    decimal? TemperaturaMin,
+    decimal? TemperaturaMax,
+    decimal? PhMin,
+    decimal? PhMax,
+    string? Descripcion,
+    bool Activo);
+
+/// <summary>Grupo de producto (con o sin zona) o especie con zona propia (excepción a la de su grupo).</summary>
+public sealed record ZonaAsignacionFila(string Tipo, Guid Id, string Codigo, string Nombre, string? GrupoNombre, Guid? ZonaId, string? ZonaNombre, string? ZonaColor);
+
+public sealed record AsignarZonaRequest(Guid? ZonaId);
+
+public sealed record EnfermedadFila(
+    Guid Id,
+    string Codigo,
+    string Nombre,
+    string? Agente,
+    string Tipo,
+    string? Organos,
+    string? Signos,
+    string? Fuente,
+    string? Nota,
+    bool Activo,
+    [property: JsonIgnore] string? MedicamentosJson)
+{
+    public IReadOnlyList<EnfermedadMedicamentoFila> Medicamentos { get; init; } =
+        string.IsNullOrEmpty(MedicamentosJson)
+            ? []
+            : System.Text.Json.JsonSerializer.Deserialize<List<EnfermedadMedicamentoFila>>(MedicamentosJson, Json) ?? [];
+
+    private static readonly System.Text.Json.JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
+}
+
+public sealed record EnfermedadMedicamentoFila(Guid MedicamentoId, string Codigo, string Nombre, string? Pauta, string? Fuente);
+
+public sealed record EnfermedadMedicamentoRequest(Guid MedicamentoId, string? Pauta, string? Fuente);
+
+public sealed record GuardarEnfermedadRequest(
+    string? Codigo,
+    string? Nombre,
+    string? Agente,
+    string? Tipo,
+    string? Organos,
+    string? Signos,
+    string? Fuente,
+    string? Nota,
+    bool Activo,
+    IReadOnlyList<EnfermedadMedicamentoRequest>? Medicamentos);
+
+public sealed record PlanFortalecimientoFila(
+    Guid Id,
+    Guid? ZonaId,
+    string? ZonaNombre,
+    Guid? GrupoId,
+    string? GrupoNombre,
+    Guid? ProductoId,
+    string? ProductoCodigo,
+    string? ProductoNombre,
+    Guid MedicamentoId,
+    string MedicamentoNombre,
+    string TipoProducto,
+    string Via,
+    int CadaDias,
+    string? Nota,
+    bool Activo);
+
+public sealed record GuardarPlanFortalecimientoRequest(
+    Guid? ZonaId, Guid? GrupoId, Guid? ProductoId, Guid MedicamentoId, string? Via, int CadaDias, string? Nota, bool Activo);
+
+public sealed record RegistroFortalecimientoFila(Guid AcuarioId, Guid PlanId, DateOnly Fecha, string? UsuarioNombre, DateTime RegistradoEn);
+
+public sealed record RegistrarFortalecimientoRequest(Guid AcuarioId, Guid PlanId);

@@ -29,6 +29,11 @@ public class SanidadMaestrosService(
     public const string EntidadFicha = "FichaTecnica";
     public const string EntidadProtocolo = "Protocolo";
     public const string EntidadParametros = "ParametrosSanidad";
+    public const string EntidadZona = "ZonaManejo";
+    public const string EntidadEnfermedad = "Enfermedad";
+    public const string EntidadPlanFortalecimiento = "PlanFortalecimiento";
+    public const string EntidadGrupo = "GrupoProducto";
+    public const string EntidadProducto = "Producto";
     public const string PrefijoProtocolo = "PRT";
 
     /// <summary>Id fijo para auditar los parámetros (fila única).</summary>
@@ -56,8 +61,12 @@ public class SanidadMaestrosService(
             Opcional(Limpiar(r.Presentacion), "Presentación", 120),
             r.Unidad is null || !UnidadesSanidad.Medicamento.Contains(r.Unidad) ? Error.Validacion("Elige la unidad de aplicación.") : null,
             r.TipoDosis is null || !TiposDosis.Todos.Contains(r.TipoDosis) ? Error.Validacion("Elige cómo se calcula la dosis.") : null,
-            r.DosisCantidad is <= 0 or > 1_000_000 ? Error.Validacion("La dosis debe ser mayor que 0.") : null,
-            r.DosisMaxima is { } max && max < r.DosisCantidad ? Error.Validacion("La dosis máxima no puede ser menor que la dosis.") : null,
+            r.TipoProducto is null || !TiposProductoSanidad.Todos.Contains(r.TipoProducto) ? Error.Validacion("Elige el tipo de producto.") : null,
+            r.KitColor is not null && !KitsColor.Todos.Contains(r.KitColor) ? Error.Validacion("El kit de color no es válido.") : null,
+            r.DosisCantidad is <= 0 or > 1_000_000 ? Error.Validacion("La dosis debe ser mayor que 0 (o vacía si la fija el veterinario).") : null,
+            r.DosisMaxima is { } max && (r.DosisCantidad is null || max < r.DosisCantidad)
+                ? Error.Validacion("La dosis máxima necesita la dosis y no puede ser menor que ella.")
+                : null,
             r.DosisBase is <= 0 or > 100_000 ? Error.Validacion("La base de la dosis (litros o gramos) debe ser mayor que 0.") : null,
             r.ExposicionMinutos is { } minutos && minutos is < 1 or > 10_080 ? Error.Validacion("La exposición va de 1 minuto a 7 días.") : null,
             r.DiasRetiro is < 0 or > 365 ? Error.Validacion("El tiempo de retiro va de 0 a 365 días.") : null,
@@ -99,6 +108,8 @@ public class SanidadMaestrosService(
             Contraindicaciones = LimpiarTextoLargo(r.Contraindicaciones),
             Fuente = Limpiar(r.Fuente),
             Activo = r.Activo,
+            TipoProducto = r.TipoProducto!,
+            KitColor = r.KitColor,
         };
         await repositorio.GuardarMedicamentoAsync(medicamento, anterior is null, incompatibles, reloj.AhoraUtc, ct);
 
@@ -118,7 +129,7 @@ public class SanidadMaestrosService(
                     DosisCantidad = anterior.DosisCantidad, DosisMaxima = anterior.DosisMaxima, DosisBase = anterior.DosisBase,
                     ExposicionMinutos = anterior.ExposicionMinutos, RequiereAyuno = anterior.RequiereAyuno, DiasRetiro = anterior.DiasRetiro,
                     Indicaciones = anterior.Indicaciones, Contraindicaciones = anterior.Contraindicaciones, Fuente = anterior.Fuente,
-                    Activo = anterior.Activo,
+                    Activo = anterior.Activo, TipoProducto = anterior.TipoProducto, KitColor = anterior.KitColor,
                 },
                 anterior.Incompatibles.Where(nombres.ContainsKey).Select(i => nombres[i]));
             await auditoria.CambiosAsync(EntidadMedicamento, medicamento.Id, ComparadorAuditoria.Comparar(previo, nuevo), ct);
@@ -328,8 +339,13 @@ public class SanidadMaestrosService(
         var nombre = Limpiar(r.Nombre);
         var pasos = r.Pasos ?? [];
         var medicamentos = (await repositorio.MedicamentosAsync(ct)).ToDictionary(m => m.Id);
+        var tipo = r.Tipo ?? TiposProtocolo.Preventivo;
         var error = Primero(
             Requerido(nombre, "Nombre", 150),
+            TiposProtocolo.Todos.Contains(tipo) ? null : Error.Validacion("El tipo de protocolo no es válido."),
+            r.EnfermedadId is not null && tipo != TiposProtocolo.Tratamiento
+                ? Error.Validacion("Solo un protocolo de tratamiento va asociado a una enfermedad.")
+                : null,
             Opcional(LimpiarTextoLargo(r.Descripcion), "Descripción", 2000),
             r.DiasCuarentena is { } dias && dias is < 1 or > 120 ? Error.Validacion("Los días de cuarentena van de 1 a 120.") : null,
             r.AyunoInicialHoras is < 0 or > 168 ? Error.Validacion("El ayuno inicial va de 0 a 168 horas.") : null,
@@ -360,6 +376,9 @@ public class SanidadMaestrosService(
             CuencaId = r.CuencaId,
             DiasCuarentena = r.DiasCuarentena,
             AyunoInicialHoras = r.AyunoInicialHoras,
+            Tipo = tipo,
+            ZonaId = r.ZonaId,
+            EnfermedadId = r.EnfermedadId,
         };
         var filas = pasos
             .OrderBy(p => p.Dia)
@@ -427,6 +446,13 @@ public class SanidadMaestrosService(
             {
                 return Error.Validacion("El protocolo no tiene pasos.");
             }
+
+            var medicamentos = (await repositorio.MedicamentosAsync(ct)).ToDictionary(m => m.Id);
+            var pasos = (await repositorio.PasosAsync(id, ct)).Select(p => new PasoRequest(p.Dia, p.Accion, p.MedicamentoId, p.PorcentajeAgua, p.Nota));
+            if (ReglasSanidad.SinDosis(pasos, medicamentos) is { Count: > 0 } sinDosis)
+            {
+                return Error.Validacion($"Sin dosis (la fija el veterinario en Medicamentos): {string.Join(", ", sinDosis)}.");
+            }
         }
 
         if (await repositorio.CambiarEstadoProtocoloAsync(id, r.EstadoActual ?? protocolo.Estado, r.Estado!, usuario.UsuarioId, reloj.AhoraUtc, ct)
@@ -479,6 +505,261 @@ public class SanidadMaestrosService(
         return Resultado.Ok();
     }
 
+    // --- Zonas de manejo (EXPRESS-5) ---
+
+    public Task<IReadOnlyList<ZonaFila>> ZonasAsync(CancellationToken ct = default) => repositorio.ZonasAsync(ct);
+
+    public async Task<Resultado<Guid>> GuardarZonaAsync(Guid? id, GuardarZonaRequest r, CancellationToken ct = default)
+    {
+        var existentes = await repositorio.ZonasAsync(ct);
+        var anterior = id is { } buscado ? existentes.FirstOrDefault(z => z.Id == buscado) : null;
+        if (id is not null && anterior is null)
+        {
+            return Error.NoEncontrado("La zona no existe.");
+        }
+
+        var codigo = Limpiar(r.Codigo)?.ToUpperInvariant();
+        var nombre = Limpiar(r.Nombre);
+        var error = Primero(
+            Requerido(codigo, "Código", 20),
+            Requerido(nombre, "Nombre", 100),
+            r.Color is null || !ColoresZona.Todos.Contains(r.Color) ? Error.Validacion("Elige el color de la zona.") : null,
+            r.HorasAyunoVuelo is < ReglasSanidad.HorasAyunoVueloMinimo or > 168
+                ? Error.Validacion($"El ayuno antes del vuelo de la zona va de {ReglasSanidad.HorasAyunoVueloMinimo} a 168 horas.")
+                : null,
+            Rango(r.TemperaturaMin, r.TemperaturaMax, 0, 40, "La temperatura"),
+            Rango(r.PhMin, r.PhMax, 0, 14, "El pH"),
+            Opcional(LimpiarTextoLargo(r.Descripcion), "Descripción", 1000));
+        if (error is not null)
+        {
+            return error;
+        }
+
+        if (existentes.Any(z => z.Id != id && string.Equals(z.Codigo, codigo, StringComparison.OrdinalIgnoreCase)))
+        {
+            return Error.Conflicto($"Ya existe una zona con el código {codigo}.");
+        }
+
+        var zona = new ZonaManejo
+        {
+            Id = id ?? Guid.CreateVersion7(), Codigo = codigo!, Nombre = nombre!, Color = r.Color!, HorasAyunoVuelo = r.HorasAyunoVuelo,
+            TemperaturaMin = r.TemperaturaMin, TemperaturaMax = r.TemperaturaMax, PhMin = r.PhMin, PhMax = r.PhMax,
+            Descripcion = LimpiarTextoLargo(r.Descripcion), Activo = r.Activo,
+        };
+        await repositorio.GuardarZonaAsync(zona, anterior is null, reloj.AhoraUtc, ct);
+        var nuevo = new GuardarZonaRequest(zona.Codigo, zona.Nombre, zona.Color, zona.HorasAyunoVuelo, zona.TemperaturaMin, zona.TemperaturaMax,
+            zona.PhMin, zona.PhMax, zona.Descripcion, zona.Activo);
+        if (anterior is null)
+        {
+            await auditoria.CreacionAsync(EntidadZona, zona.Id, nuevo, ct: ct);
+        }
+        else
+        {
+            var previo = new GuardarZonaRequest(anterior.Codigo, anterior.Nombre, anterior.Color, anterior.HorasAyunoVuelo, anterior.TemperaturaMin,
+                anterior.TemperaturaMax, anterior.PhMin, anterior.PhMax, anterior.Descripcion, anterior.Activo);
+            await auditoria.CambiosAsync(EntidadZona, zona.Id, ComparadorAuditoria.Comparar(previo, nuevo), ct);
+        }
+
+        return zona.Id;
+    }
+
+    public Task<IReadOnlyList<ZonaAsignacionFila>> AsignacionZonasAsync(CancellationToken ct = default) => repositorio.AsignacionZonasAsync(ct);
+
+    /// <summary>Zona de un grupo de producto (todas sus especies, salvo las que tengan zona propia).</summary>
+    public async Task<Resultado> AsignarZonaGrupoAsync(Guid grupoId, AsignarZonaRequest r, CancellationToken ct = default)
+    {
+        if (await maestros.ObtenerAsync("grupos_producto", grupoId, ct) is not { } grupo)
+        {
+            return Error.NoEncontrado("El grupo de producto no existe.");
+        }
+
+        var zonas = await repositorio.ZonasAsync(ct);
+        if (r.ZonaId is { } zonaId && zonas.All(z => z.Id != zonaId))
+        {
+            return Error.Validacion("La zona no existe.");
+        }
+
+        var antes = (await repositorio.AsignacionZonasAsync(ct)).FirstOrDefault(a => a.Tipo == "grupo" && a.Id == grupoId)?.ZonaNombre;
+        await repositorio.AsignarZonaGrupoAsync(grupoId, r.ZonaId, reloj.AhoraUtc, ct);
+        var despues = zonas.FirstOrDefault(z => z.Id == r.ZonaId)?.Nombre;
+        if (antes != despues)
+        {
+            await auditoria.CambiosAsync(EntidadGrupo, grupo.Id, [new CambioAuditado("Zona de manejo", antes, despues ?? "Sin zona")], ct);
+        }
+
+        return Resultado.Ok();
+    }
+
+    /// <summary>Zona propia de una especie (excepción a la de su grupo); nula = vuelve a la del grupo.</summary>
+    public async Task<Resultado> AsignarZonaProductoAsync(Guid productoId, AsignarZonaRequest r, CancellationToken ct = default)
+    {
+        if (await productos.ObtenerAsync(productoId, ct) is null)
+        {
+            return Error.NoEncontrado("El producto no existe.");
+        }
+
+        var zonas = await repositorio.ZonasAsync(ct);
+        if (r.ZonaId is { } zonaId && zonas.All(z => z.Id != zonaId))
+        {
+            return Error.Validacion("La zona no existe.");
+        }
+
+        var antes = (await repositorio.AsignacionZonasAsync(ct)).FirstOrDefault(a => a.Tipo == "producto" && a.Id == productoId)?.ZonaNombre;
+        await repositorio.AsignarZonaProductoAsync(productoId, r.ZonaId, reloj.AhoraUtc, ct);
+        var despues = zonas.FirstOrDefault(z => z.Id == r.ZonaId)?.Nombre;
+        if (antes != despues)
+        {
+            await auditoria.CambiosAsync(EntidadProducto, productoId, [new CambioAuditado("Zona de manejo propia", antes, despues ?? "La de su grupo")], ct);
+        }
+
+        return Resultado.Ok();
+    }
+
+    // --- Enfermedades ---
+
+    public Task<IReadOnlyList<EnfermedadFila>> EnfermedadesAsync(CancellationToken ct = default) => repositorio.EnfermedadesAsync(ct);
+
+    public async Task<Resultado<Guid>> GuardarEnfermedadAsync(Guid? id, GuardarEnfermedadRequest r, CancellationToken ct = default)
+    {
+        var existentes = await repositorio.EnfermedadesAsync(ct);
+        var anterior = id is { } buscado ? existentes.FirstOrDefault(e => e.Id == buscado) : null;
+        if (id is not null && anterior is null)
+        {
+            return Error.NoEncontrado("La enfermedad no existe.");
+        }
+
+        var codigo = Limpiar(r.Codigo)?.ToUpperInvariant();
+        var nombre = Limpiar(r.Nombre);
+        var lista = (r.Medicamentos ?? [])
+            .Select(m => new EnfermedadMedicamentoRequest(m.MedicamentoId, LimpiarTextoLargo(m.Pauta), Limpiar(m.Fuente)))
+            .ToList();
+        var medicamentos = (await repositorio.MedicamentosAsync(ct)).ToDictionary(m => m.Id);
+        var error = Primero(
+            Requerido(codigo, "Código", 20),
+            Requerido(nombre, "Nombre", 150),
+            Opcional(Limpiar(r.Agente), "Agente", 200),
+            r.Tipo is null || !TiposEnfermedad.Todos.Contains(r.Tipo) ? Error.Validacion("Elige el tipo de enfermedad.") : null,
+            Opcional(Limpiar(r.Organos), "Órganos", 300),
+            Opcional(LimpiarTextoLargo(r.Signos), "Signos", 1000),
+            Opcional(Limpiar(r.Fuente), "Fuente", 500),
+            Opcional(LimpiarTextoLargo(r.Nota), "Nota", 1000),
+            lista.Any(m => !medicamentos.ContainsKey(m.MedicamentoId)) ? Error.Validacion("Un medicamento de la lista no existe.") : null,
+            lista.GroupBy(m => m.MedicamentoId).Any(g => g.Count() > 1) ? Error.Validacion("Un medicamento está repetido.") : null,
+            lista.Any(m => m.Pauta is { Length: > 500 } || m.Fuente is { Length: > 300 })
+                ? Error.Validacion("La pauta tiene como máximo 500 caracteres y la fuente 300.")
+                : null);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        if (existentes.Any(e => e.Id != id && string.Equals(e.Codigo, codigo, StringComparison.OrdinalIgnoreCase)))
+        {
+            return Error.Conflicto($"Ya existe una enfermedad con el código {codigo}.");
+        }
+
+        var enfermedad = new Enfermedad
+        {
+            Id = id ?? Guid.CreateVersion7(), Codigo = codigo!, Nombre = nombre!, Agente = Limpiar(r.Agente), Tipo = r.Tipo!,
+            Organos = Limpiar(r.Organos), Signos = LimpiarTextoLargo(r.Signos), Fuente = Limpiar(r.Fuente), Nota = LimpiarTextoLargo(r.Nota),
+            Activo = r.Activo,
+        };
+        await repositorio.GuardarEnfermedadAsync(enfermedad, anterior is null, lista, reloj.AhoraUtc, ct);
+        var despues = (await repositorio.EnfermedadesAsync(ct)).First(e => e.Id == enfermedad.Id);
+        if (anterior is null)
+        {
+            await auditoria.CreacionAsync(EntidadEnfermedad, enfermedad.Id, EnfermedadAuditable(despues), ct: ct);
+        }
+        else
+        {
+            await auditoria.CambiosAsync(
+                EntidadEnfermedad, enfermedad.Id, ComparadorAuditoria.Comparar(EnfermedadAuditable(anterior), EnfermedadAuditable(despues)), ct);
+        }
+
+        return enfermedad.Id;
+    }
+
+    // --- Fortalecimiento ---
+
+    public Task<IReadOnlyList<PlanFortalecimientoFila>> PlanesFortalecimientoAsync(CancellationToken ct = default) =>
+        repositorio.PlanesFortalecimientoAsync(ct);
+
+    /// <summary>
+    /// Plan de vitaminas, minerales o probióticos para una zona, un grupo o una especie (uno solo). La dosis es la del
+    /// medicamento: si no la tiene, el plan se guarda pero el operario ve «dosis pendiente del veterinario».
+    /// </summary>
+    public async Task<Resultado<Guid>> GuardarPlanFortalecimientoAsync(Guid? id, GuardarPlanFortalecimientoRequest r, CancellationToken ct = default)
+    {
+        var existentes = await repositorio.PlanesFortalecimientoAsync(ct);
+        var anterior = id is { } buscado ? existentes.FirstOrDefault(p => p.Id == buscado) : null;
+        if (id is not null && anterior is null)
+        {
+            return Error.NoEncontrado("El plan no existe.");
+        }
+
+        var destinos = (r.ZonaId is null ? 0 : 1) + (r.GrupoId is null ? 0 : 1) + (r.ProductoId is null ? 0 : 1);
+        var error = Primero(
+            destinos != 1 ? Error.Validacion("El plan es para una zona, un grupo o una especie (uno solo).") : null,
+            r.Via is null || !ViasFortalecimiento.Todas.Contains(r.Via) ? Error.Validacion("Elige la vía: en el agua o en el alimento.") : null,
+            r.CadaDias is < 1 or > 30 ? Error.Validacion("La frecuencia va de cada 1 a cada 30 días.") : null,
+            Opcional(Limpiar(r.Nota), "Nota", 300));
+        if (error is not null)
+        {
+            return error;
+        }
+
+        if ((await repositorio.MedicamentosAsync(ct)).FirstOrDefault(m => m.Id == r.MedicamentoId) is not { } medicamento
+            || !TiposProductoSanidad.Fortalecimiento.Contains(medicamento.TipoProducto))
+        {
+            return Error.Validacion("Elige una vitamina, un mineral o un probiótico de Medicamentos.");
+        }
+
+        if (!medicamento.Activo && r.Activo)
+        {
+            return Error.Validacion($"{medicamento.Nombre} está inactivo.");
+        }
+
+        if (r.ZonaId is { } zona && (await repositorio.ZonasAsync(ct)).All(z => z.Id != zona))
+        {
+            return Error.Validacion("La zona no existe.");
+        }
+
+        if (r.GrupoId is { } grupo && await maestros.ObtenerAsync("grupos_producto", grupo, ct) is null)
+        {
+            return Error.Validacion("El grupo de producto no existe.");
+        }
+
+        if (r.ProductoId is { } producto && await productos.ObtenerAsync(producto, ct) is null)
+        {
+            return Error.Validacion("El producto no existe.");
+        }
+
+        if (existentes.Any(p => p.Id != id && p.Activo && r.Activo && p.MedicamentoId == r.MedicamentoId && p.ZonaId == r.ZonaId
+                                && p.GrupoId == r.GrupoId && p.ProductoId == r.ProductoId))
+        {
+            return Error.Conflicto($"{medicamento.Nombre} ya tiene un plan activo para ese destino; edítalo en vez de repetirlo.");
+        }
+
+        var plan = new PlanFortalecimiento
+        {
+            Id = id ?? Guid.CreateVersion7(), ZonaId = r.ZonaId, GrupoId = r.GrupoId, ProductoId = r.ProductoId, MedicamentoId = r.MedicamentoId,
+            Via = r.Via!, CadaDias = r.CadaDias, Nota = Limpiar(r.Nota), Activo = r.Activo,
+        };
+        await repositorio.GuardarPlanFortalecimientoAsync(plan, anterior is null, reloj.AhoraUtc, ct);
+        var despues = (await repositorio.PlanesFortalecimientoAsync(ct)).First(p => p.Id == plan.Id);
+        if (anterior is null)
+        {
+            await auditoria.CreacionAsync(EntidadPlanFortalecimiento, plan.Id, PlanAuditable(despues), ct: ct);
+        }
+        else
+        {
+            await auditoria.CambiosAsync(
+                EntidadPlanFortalecimiento, plan.Id, ComparadorAuditoria.Comparar(PlanAuditable(anterior), PlanAuditable(despues)), ct);
+        }
+
+        return plan.Id;
+    }
+
     private async Task<Error?> ValidarCriteriosAsync(GuardarProtocoloRequest r, CancellationToken ct)
     {
         if (r.ProductoId is { } producto && await productos.ObtenerAsync(producto, ct) is null)
@@ -496,6 +777,16 @@ public class SanidadMaestrosService(
             return Error.Validacion("El centro de acopio no existe.");
         }
 
+        if (r.ZonaId is { } zona && (await repositorio.ZonasAsync(ct)).All(z => z.Id != zona))
+        {
+            return Error.Validacion("La zona no existe.");
+        }
+
+        if (r.EnfermedadId is { } enfermedad && (await repositorio.EnfermedadesAsync(ct)).All(e => e.Id != enfermedad))
+        {
+            return Error.Validacion("La enfermedad no existe.");
+        }
+
         return r.CuencaId is { } cuenca && await maestros.ObtenerAsync("cuencas", cuenca, ct) is null
             ? Error.Validacion("La cuenca no existe.")
             : null;
@@ -511,25 +802,38 @@ public class SanidadMaestrosService(
     private static MedicamentoAuditableRec MedicamentoAuditable(Medicamento m, IEnumerable<string> incompatibles) =>
         new(m.Codigo, m.Nombre, m.PrincipioActivo, m.Presentacion, m.Unidad, m.TipoDosis, m.DosisCantidad, m.DosisMaxima, m.DosisBase,
             m.ExposicionMinutos, m.RequiereAyuno, m.DiasRetiro, m.Indicaciones, m.Contraindicaciones, m.Fuente, m.Activo,
-            string.Join(", ", incompatibles.Order()));
+            string.Join(", ", incompatibles.Order()), m.TipoProducto, m.KitColor);
 
     private static DietaAuditableRec DietaAuditable(DietaFila d) =>
         new(d.GrupoNombre ?? d.ProductoCodigo ?? "", d.AlimentoNombre, d.VecesDia, d.CantidadPor100, d.Nota);
 
     private static ProtocoloAuditableRec ProtocoloAuditable(ProtocoloFila p, IReadOnlyList<ProtocoloPasoFila> pasos) =>
-        new(p.Nombre, p.Descripcion, p.Estado, p.ProductoCodigo, p.GrupoNombre, p.CentroNombre, p.CuencaNombre, p.DiasCuarentena,
-            p.AyunoInicialHoras,
+        new(p.Nombre, p.Descripcion, p.Estado, p.Tipo, p.EnfermedadNombre, p.ZonaNombre, p.ProductoCodigo, p.GrupoNombre, p.CentroNombre,
+            p.CuencaNombre, p.DiasCuarentena, p.AyunoInicialHoras,
             string.Join(" | ", pasos.Select(s => $"D{s.Dia} {s.Accion}{(s.MedicamentoNombre is null ? "" : " " + s.MedicamentoNombre)}"
                                                  + $"{(s.PorcentajeAgua is null ? "" : $" {s.PorcentajeAgua}%")}")));
 
     private sealed record MedicamentoAuditableRec(
-        string Codigo, string Nombre, string? PrincipioActivo, string? Presentacion, string Unidad, string TipoDosis, decimal DosisCantidad,
+        string Codigo, string Nombre, string? PrincipioActivo, string? Presentacion, string Unidad, string TipoDosis, decimal? DosisCantidad,
         decimal? DosisMaxima, decimal DosisBase, int? ExposicionMinutos, bool RequiereAyuno, int DiasRetiro, string? Indicaciones,
-        string? Contraindicaciones, string? Fuente, bool Activo, string Incompatibles);
+        string? Contraindicaciones, string? Fuente, bool Activo, string Incompatibles, string TipoProducto, string? KitColor);
+
+    private static EnfermedadAuditableRec EnfermedadAuditable(EnfermedadFila e) =>
+        new(e.Codigo, e.Nombre, e.Agente, e.Tipo, e.Organos, e.Signos, e.Fuente, e.Nota, e.Activo,
+            string.Join(" | ", e.Medicamentos.OrderBy(m => m.Codigo, StringComparer.Ordinal).Select(m => $"{m.Nombre}: {m.Pauta}")));
+
+    private static PlanAuditableRec PlanAuditable(PlanFortalecimientoFila p) =>
+        new(p.ZonaNombre ?? p.GrupoNombre ?? p.ProductoCodigo ?? "", p.MedicamentoNombre, p.Via, p.CadaDias, p.Nota, p.Activo);
+
+    private sealed record EnfermedadAuditableRec(
+        string Codigo, string Nombre, string? Agente, string Tipo, string? Organos, string? Signos, string? Fuente, string? Nota, bool Activo,
+        string Medicamentos);
+
+    private sealed record PlanAuditableRec(string Para, string Medicamento, string Via, int CadaDias, string? Nota, bool Activo);
 
     private sealed record DietaAuditableRec(string Para, string Alimento, int VecesDia, decimal CantidadPor100, string? Nota);
 
     private sealed record ProtocoloAuditableRec(
-        string Nombre, string? Descripcion, string Estado, string? Producto, string? Grupo, string? CentroAcopio, string? Cuenca,
-        int? DiasCuarentena, int AyunoInicialHoras, string Pasos);
+        string Nombre, string? Descripcion, string Estado, string Tipo, string? Enfermedad, string? Zona, string? Producto, string? Grupo,
+        string? CentroAcopio, string? Cuenca, int? DiasCuarentena, int AyunoInicialHoras, string Pasos);
 }

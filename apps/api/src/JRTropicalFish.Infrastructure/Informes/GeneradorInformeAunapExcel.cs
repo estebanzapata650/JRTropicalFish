@@ -133,7 +133,12 @@ public sealed class GeneradorInformeAunapExcel : IGeneradorInformeAunapExcel
     {
         const int filaDatos = 10;
         using var libro = new XLWorkbook();
+        libro.Style.Font.FontName = EstiloComercial.Fuente;
+        libro.Style.Font.FontSize = 10;
         var hoja = libro.Worksheets.Add("Proforma");
+        hoja.Style.Font.FontName = EstiloComercial.Fuente;
+        hoja.Style.Font.FontSize = 10;
+        hoja.ShowGridLines = false;
 
         // Logo a la izquierda (como en los PDF) y la razón social a su lado.
         var columnaEmpresa = "B";
@@ -146,7 +151,8 @@ public sealed class GeneradorInformeAunapExcel : IGeneradorInformeAunapExcel
 
         hoja.Range($"{columnaEmpresa}1:G1").Merge().Value = proforma.RazonSocial;
         hoja.Cell($"{columnaEmpresa}1").Style.Font.Bold = true;
-        hoja.Cell($"{columnaEmpresa}1").Style.Font.FontSize = 14;
+        hoja.Cell($"{columnaEmpresa}1").Style.Font.FontSize = 12;
+        hoja.Cell($"{columnaEmpresa}1").Style.Font.FontColor = XLColor.FromHtml(EstiloComercial.Azul);
         hoja.Cell($"{columnaEmpresa}1").Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
         hoja.Range("F3:G3").Merge().Value = "PROFORMA INVOICE N°";
         hoja.Range("F4:G4").Merge().Value = proforma.Numero;
@@ -175,8 +181,8 @@ public sealed class GeneradorInformeAunapExcel : IGeneradorInformeAunapExcel
             var celda = hoja.Cell(filaDatos - 1, 2 + i);
             celda.Value = encabezados[i];
             celda.Style.Font.Bold = true;
-            celda.Style.Fill.BackgroundColor = XLColor.FromHtml("#DDEBF7");
             celda.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            celda.Style.Border.BottomBorder = XLBorderStyleValues.Thin;
         }
 
         var fila = filaDatos;
@@ -197,7 +203,7 @@ public sealed class GeneradorInformeAunapExcel : IGeneradorInformeAunapExcel
         {
             var datos = hoja.Range($"B{filaDatos - 1}:G{fila - 1}");
             datos.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
-            datos.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            datos.Style.Border.OutsideBorder = XLBorderStyleValues.Medium;
             hoja.Cell(fila, "D").Value = "TOTAL";
             hoja.Cell(fila, "E").FormulaA1 = $"SUM(E{filaDatos}:E{fila - 1})";
             hoja.Cell(fila, "G").FormulaA1 = $"SUM(G{filaDatos}:G{fila - 1})";
@@ -205,8 +211,9 @@ public sealed class GeneradorInformeAunapExcel : IGeneradorInformeAunapExcel
         }
 
         hoja.Column("E").Style.NumberFormat.Format = "#,##0";
-        hoja.Column("F").Style.NumberFormat.Format = "#,##0.00##";
-        hoja.Column("G").Style.NumberFormat.Format = "#,##0.00";
+        // Dólares en el formato contable del libro («$   0,14»).
+        hoja.Column("F").Style.NumberFormat.Format = "_-$ * #,##0.00##_-;-$ * #,##0.00##_-;_-$ * \"-\"??_-;_-@_-";
+        hoja.Column("G").Style.NumberFormat.Format = "_-$ * #,##0.00_-;-$ * #,##0.00_-;_-$ * \"-\"??_-;_-@_-";
         foreach (var (columna, ancho) in new[] { ("A", 2.0), ("B", 10.0), ("C", 32.0), ("D", 28.0), ("E", 11.0), ("F", 15.0), ("G", 15.0) })
         {
             hoja.Column(columna).Width = ancho;

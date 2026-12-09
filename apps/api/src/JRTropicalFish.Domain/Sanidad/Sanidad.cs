@@ -23,8 +23,17 @@ public class Medicamento : EntidadBase
     /// <summary><see cref="TiposDosis"/>.</summary>
     public required string TipoDosis { get; set; }
 
-    /// <summary>Cantidad de referencia (0,6 mL…). En un rango (2,5–5 mg/L) es el mínimo.</summary>
-    public decimal DosisCantidad { get; set; }
+    /// <summary>Qué es (<see cref="TiposProductoSanidad"/>): decide la sección (preventiva, tratamiento, fortalecimiento, agua y empaque).</summary>
+    public required string TipoProducto { get; set; }
+
+    /// <summary>Kit de color de la estación «Cero Cálculos» (<see cref="KitsColor"/>); nulo = sin kit.</summary>
+    public string? KitColor { get; set; }
+
+    /// <summary>
+    /// Cantidad de referencia (0,6 mL…). En un rango (2,5–5 mg/L) es el mínimo. Nula = dosis pendiente del veterinario:
+    /// no se calcula ni se puede usar en un protocolo aprobado.
+    /// </summary>
+    public decimal? DosisCantidad { get; set; }
 
     /// <summary>Máximo del rango, si la referencia es un rango.</summary>
     public decimal? DosisMaxima { get; set; }
@@ -154,6 +163,15 @@ public class Protocolo : EntidadBase
 
     public Guid? CuencaId { get; set; }
 
+    /// <summary>Criterio por zona de manejo (EXPRESS-5).</summary>
+    public Guid? ZonaId { get; set; }
+
+    /// <summary><see cref="TiposProtocolo"/>: preventivo, tratamiento (de una enfermedad) o fortalecimiento.</summary>
+    public string Tipo { get; set; } = TiposProtocolo.Preventivo;
+
+    /// <summary>Enfermedad que trata (solo los de tipo tratamiento).</summary>
+    public Guid? EnfermedadId { get; set; }
+
     /// <summary>Duración de la cuarentena; obligatoria para aprobar.</summary>
     public int? DiasCuarentena { get; set; }
 
@@ -199,6 +217,9 @@ public class Tratamiento : EntidadBase
     public required string Motivo { get; set; }
 
     public string? Diagnostico { get; set; }
+
+    /// <summary>Enfermedad diagnosticada (catálogo); el diagnóstico en texto sigue para el detalle.</summary>
+    public Guid? EnfermedadId { get; set; }
 
     /// <summary>Litros del acuario cuando se calcularon las dosis.</summary>
     public decimal? Litros { get; set; }
@@ -304,4 +325,112 @@ public class ParametrosSanidad
     public int HorasAyunoVuelo { get; set; } = 48;
 
     public DateTime? ActualizadoEn { get; set; }
+}
+
+/// <summary>
+/// Zona de manejo del Sistema EXPRESS-5 (roja, amarilla, verde): agrupa especies por sensibilidad. Fija el ayuno
+/// pre-vuelo de sus especies (nunca menos de 48 h) y sirve de criterio para los protocolos y el fortalecimiento.
+/// </summary>
+public class ZonaManejo : EntidadBase
+{
+    public required string Codigo { get; set; }
+
+    public required string Nombre { get; set; }
+
+    /// <summary><see cref="ColoresZona"/>.</summary>
+    public required string Color { get; set; }
+
+    /// <summary>Horas de ayuno antes del vuelo para sus especies (mínimo 48).</summary>
+    public int HorasAyunoVuelo { get; set; } = 48;
+
+    public decimal? TemperaturaMin { get; set; }
+
+    public decimal? TemperaturaMax { get; set; }
+
+    public decimal? PhMin { get; set; }
+
+    public decimal? PhMax { get; set; }
+
+    public string? Descripcion { get; set; }
+
+    public bool Activo { get; set; } = true;
+}
+
+/// <summary>Enfermedad o patógeno (catálogo sembrado de los reportes AQUAVET).</summary>
+public class Enfermedad : EntidadBase
+{
+    public required string Codigo { get; set; }
+
+    public required string Nombre { get; set; }
+
+    /// <summary>Agente o patógeno ("Camallanus cotti").</summary>
+    public string? Agente { get; set; }
+
+    /// <summary><see cref="TiposEnfermedad"/>.</summary>
+    public required string Tipo { get; set; }
+
+    public string? Organos { get; set; }
+
+    public string? Signos { get; set; }
+
+    public string? Fuente { get; set; }
+
+    public string? Nota { get; set; }
+
+    public bool Activo { get; set; } = true;
+}
+
+/// <summary>Medicamento indicado para una enfermedad, con la pauta tal como la escribió el veterinario.</summary>
+public class EnfermedadMedicamento
+{
+    public Guid EnfermedadId { get; set; }
+
+    public Guid MedicamentoId { get; set; }
+
+    /// <summary>Pauta literal del reporte ("100mg/100 lt, baño de 24 a 48 horas, repetir a los 15 dias").</summary>
+    public string? Pauta { get; set; }
+
+    public string? Fuente { get; set; }
+}
+
+/// <summary>
+/// Fortalecimiento (vitaminas, minerales, probióticos) para una zona, un grupo o una especie: cada cuántos días y por
+/// qué vía. La dosis es la del medicamento.
+/// </summary>
+public class PlanFortalecimiento : EntidadBase
+{
+    public Guid? ZonaId { get; set; }
+
+    public Guid? GrupoId { get; set; }
+
+    public Guid? ProductoId { get; set; }
+
+    public Guid MedicamentoId { get; set; }
+
+    /// <summary><see cref="ViasFortalecimiento"/>.</summary>
+    public required string Via { get; set; }
+
+    public int CadaDias { get; set; } = 1;
+
+    public string? Nota { get; set; }
+
+    public bool Activo { get; set; } = true;
+}
+
+/// <summary>Constancia de que se aplicó un plan de fortalecimiento en un acuario un día.</summary>
+public class RegistroFortalecimiento
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    public Guid AcuarioId { get; set; }
+
+    public Guid PlanId { get; set; }
+
+    public DateOnly Fecha { get; set; }
+
+    public Guid? UsuarioId { get; set; }
+
+    public string? UsuarioNombre { get; set; }
+
+    public DateTime RegistradoEn { get; set; }
 }

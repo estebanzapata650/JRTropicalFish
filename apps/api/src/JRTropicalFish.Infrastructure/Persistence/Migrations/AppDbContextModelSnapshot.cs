@@ -512,6 +512,10 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("tipo");
 
+                    b.Property<Guid?>("ZonaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("zona_id");
+
                     b.HasKey("Id")
                         .HasName("pk_productos");
 
@@ -525,6 +529,9 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("GrupoId")
                         .HasDatabaseName("ix_productos_grupo_id");
+
+                    b.HasIndex("ZonaId")
+                        .HasDatabaseName("ix_productos_zona_id");
 
                     b.ToTable("productos", null, t =>
                         {
@@ -4334,6 +4341,10 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("nombre");
 
+                    b.Property<Guid?>("ZonaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("zona_id");
+
                     b.HasKey("Id")
                         .HasName("pk_grupos_producto");
 
@@ -4346,6 +4357,9 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_grupos_producto_nombre")
                         .HasFilter("eliminado_en IS NULL");
+
+                    b.HasIndex("ZonaId")
+                        .HasDatabaseName("ix_grupos_producto_zona_id");
 
                     b.ToTable("grupos_producto", (string)null);
                 });
@@ -4687,6 +4701,112 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("JRTropicalFish.Domain.Sanidad.Enfermedad", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("activo");
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<string>("Agente")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("agente");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("codigo");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<string>("Fuente")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("fuente");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nombre");
+
+                    b.Property<string>("Nota")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("nota");
+
+                    b.Property<string>("Organos")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("organos");
+
+                    b.Property<string>("Signos")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("signos");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_enfermedades");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_enfermedades_codigo");
+
+                    b.ToTable("enfermedades", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_enfermedades_tipo", "tipo IN ('parasito_interno', 'parasito_externo', 'bacteria', 'hongo', 'otro')");
+                        });
+                });
+
+            modelBuilder.Entity("JRTropicalFish.Domain.Sanidad.EnfermedadMedicamento", b =>
+                {
+                    b.Property<Guid>("EnfermedadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enfermedad_id");
+
+                    b.Property<Guid>("MedicamentoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("medicamento_id");
+
+                    b.Property<string>("Fuente")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("fuente");
+
+                    b.Property<string>("Pauta")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("pauta");
+
+                    b.HasKey("EnfermedadId", "MedicamentoId")
+                        .HasName("pk_enfermedad_medicamentos");
+
+                    b.HasIndex("MedicamentoId")
+                        .HasDatabaseName("ix_enfermedad_medicamentos_medicamento_id");
+
+                    b.ToTable("enfermedad_medicamentos", (string)null);
+                });
+
             modelBuilder.Entity("JRTropicalFish.Domain.Sanidad.FichaTecnica", b =>
                 {
                     b.Property<Guid>("ProductoId")
@@ -4815,7 +4935,7 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,4)")
                         .HasColumnName("dosis_base");
 
-                    b.Property<decimal>("DosisCantidad")
+                    b.Property<decimal?>("DosisCantidad")
                         .HasPrecision(12, 4)
                         .HasColumnType("numeric(12,4)")
                         .HasColumnName("dosis_cantidad");
@@ -4838,6 +4958,11 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("indicaciones");
+
+                    b.Property<string>("KitColor")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kit_color");
 
                     b.Property<string>("Nombre")
                         .IsRequired()
@@ -4865,6 +4990,12 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("tipo_dosis");
 
+                    b.Property<string>("TipoProducto")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo_producto");
+
                     b.Property<string>("Unidad")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -4880,9 +5011,13 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
 
                     b.ToTable("medicamentos", null, t =>
                         {
-                            t.HasCheckConstraint("ck_medicamentos_dosis", "dosis_cantidad > 0 AND dosis_base > 0 AND (dosis_maxima IS NULL OR dosis_maxima >= dosis_cantidad) AND dias_retiro >= 0 AND (exposicion_minutos IS NULL OR exposicion_minutos > 0)");
+                            t.HasCheckConstraint("ck_medicamentos_dosis", "(dosis_cantidad IS NULL OR dosis_cantidad > 0) AND dosis_base > 0 AND (dosis_maxima IS NULL OR dosis_cantidad IS NULL OR dosis_maxima >= dosis_cantidad) AND dias_retiro >= 0 AND (exposicion_minutos IS NULL OR exposicion_minutos > 0)");
+
+                            t.HasCheckConstraint("ck_medicamentos_kit_color", "kit_color IS NULL OR kit_color IN ('azul', 'amarillo', 'naranja', 'morado', 'cafe', 'blanco')");
 
                             t.HasCheckConstraint("ck_medicamentos_tipo_dosis", "tipo_dosis IN ('por_volumen', 'por_alimento', 'fija')");
+
+                            t.HasCheckConstraint("ck_medicamentos_tipo_producto", "tipo_producto IN ('antiparasitario_interno', 'antiparasitario_externo', 'antibacteriano', 'antifungico', 'vitamina', 'mineral', 'probiotico', 'acondicionador', 'sedante')");
 
                             t.HasCheckConstraint("ck_medicamentos_unidad", "unidad IN ('ml', 'g', 'mg', 'gotas', 'tableta')");
                         });
@@ -4932,6 +5067,83 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_parametros_sanidad_ayuno", "horas_ayuno_vuelo BETWEEN 48 AND 120");
 
                             t.HasCheckConstraint("ck_parametros_sanidad_fila_unica", "id = 1");
+                        });
+                });
+
+            modelBuilder.Entity("JRTropicalFish.Domain.Sanidad.PlanFortalecimiento", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("activo");
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<int>("CadaDias")
+                        .HasColumnType("integer")
+                        .HasColumnName("cada_dias");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<Guid?>("GrupoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("grupo_id");
+
+                    b.Property<Guid>("MedicamentoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("medicamento_id");
+
+                    b.Property<string>("Nota")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("nota");
+
+                    b.Property<Guid?>("ProductoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("producto_id");
+
+                    b.Property<string>("Via")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("via");
+
+                    b.Property<Guid?>("ZonaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("zona_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_planes_fortalecimiento");
+
+                    b.HasIndex("GrupoId")
+                        .HasDatabaseName("ix_planes_fortalecimiento_grupo_id");
+
+                    b.HasIndex("MedicamentoId")
+                        .HasDatabaseName("ix_planes_fortalecimiento_medicamento_id");
+
+                    b.HasIndex("ProductoId")
+                        .HasDatabaseName("ix_planes_fortalecimiento_producto_id");
+
+                    b.HasIndex("ZonaId")
+                        .HasDatabaseName("ix_planes_fortalecimiento_zona_id");
+
+                    b.ToTable("planes_fortalecimiento", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_planes_fortalecimiento_cada", "cada_dias BETWEEN 1 AND 30");
+
+                            t.HasCheckConstraint("ck_planes_fortalecimiento_destino", "(zona_id IS NOT NULL)::int + (grupo_id IS NOT NULL)::int + (producto_id IS NOT NULL)::int = 1");
+
+                            t.HasCheckConstraint("ck_planes_fortalecimiento_via", "via IN ('agua', 'alimento')");
                         });
                 });
 
@@ -4985,6 +5197,10 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("dias_cuarentena");
 
+                    b.Property<Guid?>("EnfermedadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enfermedad_id");
+
                     b.Property<string>("Estado")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -5005,6 +5221,18 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("producto_id");
 
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("preventivo")
+                        .HasColumnName("tipo");
+
+                    b.Property<Guid?>("ZonaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("zona_id");
+
                     b.HasKey("Id")
                         .HasName("pk_protocolos");
 
@@ -5021,17 +5249,27 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                     b.HasIndex("CuencaId")
                         .HasDatabaseName("ix_protocolos_cuenca_id");
 
+                    b.HasIndex("EnfermedadId")
+                        .HasDatabaseName("ix_protocolos_enfermedad_id");
+
                     b.HasIndex("GrupoId")
                         .HasDatabaseName("ix_protocolos_grupo_id");
 
                     b.HasIndex("ProductoId")
                         .HasDatabaseName("ix_protocolos_producto_id");
 
+                    b.HasIndex("ZonaId")
+                        .HasDatabaseName("ix_protocolos_zona_id");
+
                     b.ToTable("protocolos", null, t =>
                         {
                             t.HasCheckConstraint("ck_protocolos_dias", "(dias_cuarentena IS NULL OR dias_cuarentena BETWEEN 1 AND 120) AND ayuno_inicial_horas BETWEEN 0 AND 168 AND (estado <> 'aprobado' OR (dias_cuarentena IS NOT NULL AND aprobado_en IS NOT NULL))");
 
+                            t.HasCheckConstraint("ck_protocolos_enfermedad", "enfermedad_id IS NULL OR tipo = 'tratamiento'");
+
                             t.HasCheckConstraint("ck_protocolos_estado", "estado IN ('borrador', 'aprobado', 'inactivo')");
+
+                            t.HasCheckConstraint("ck_protocolos_tipo", "tipo IN ('preventivo', 'tratamiento', 'fortalecimiento')");
                         });
                 });
 
@@ -5141,6 +5379,54 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("JRTropicalFish.Domain.Sanidad.RegistroFortalecimiento", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AcuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("acuario_id");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plan_id");
+
+                    b.Property<DateTime>("RegistradoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrado_en");
+
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<string>("UsuarioNombre")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("usuario_nombre");
+
+                    b.HasKey("Id")
+                        .HasName("pk_registros_fortalecimiento");
+
+                    b.HasIndex("PlanId")
+                        .HasDatabaseName("ix_registros_fortalecimiento_plan_id");
+
+                    b.HasIndex("UsuarioId")
+                        .HasDatabaseName("ix_registros_fortalecimiento_usuario_id");
+
+                    b.HasIndex("AcuarioId", "PlanId", "Fecha")
+                        .IsUnique()
+                        .HasDatabaseName("ix_registros_fortalecimiento_acuario_id_plan_id_fecha");
+
+                    b.ToTable("registros_fortalecimiento", (string)null);
+                });
+
             modelBuilder.Entity("JRTropicalFish.Domain.Sanidad.ReservaDespacho", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5228,6 +5514,10 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("diagnostico");
 
+                    b.Property<Guid?>("EnfermedadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enfermedad_id");
+
                     b.Property<string>("Estado")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -5280,6 +5570,9 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CreadoPorId")
                         .HasDatabaseName("ix_tratamientos_creado_por_id");
+
+                    b.HasIndex("EnfermedadId")
+                        .HasDatabaseName("ix_tratamientos_enfermedad_id");
 
                     b.HasIndex("ProtocoloId")
                         .HasDatabaseName("ix_tratamientos_protocolo_id");
@@ -5395,6 +5688,89 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_tratamiento_aplicaciones_estado", "estado IN ('pendiente', 'aplicada', 'omitida')");
 
                             t.HasCheckConstraint("ck_tratamiento_aplicaciones_valores", "(cantidad_calculada IS NULL OR cantidad_calculada >= 0) AND (cantidad_aplicada IS NULL OR cantidad_aplicada >= 0) AND (accion <> 'medicar' OR medicamento_id IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("JRTropicalFish.Domain.Sanidad.ZonaManejo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("activo");
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("codigo");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("color");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<int>("HorasAyunoVuelo")
+                        .HasColumnType("integer")
+                        .HasColumnName("horas_ayuno_vuelo");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("nombre");
+
+                    b.Property<decimal?>("PhMax")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("numeric(4,2)")
+                        .HasColumnName("ph_max");
+
+                    b.Property<decimal?>("PhMin")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("numeric(4,2)")
+                        .HasColumnName("ph_min");
+
+                    b.Property<decimal?>("TemperaturaMax")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("temperatura_max");
+
+                    b.Property<decimal?>("TemperaturaMin")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("temperatura_min");
+
+                    b.HasKey("Id")
+                        .HasName("pk_zonas_manejo");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_zonas_manejo_codigo");
+
+                    b.ToTable("zonas_manejo", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_zonas_manejo_color", "color IN ('roja', 'amarilla', 'verde')");
+
+                            t.HasCheckConstraint("ck_zonas_manejo_valores", "horas_ayuno_vuelo BETWEEN 48 AND 168 AND (temperatura_min IS NULL OR temperatura_max IS NULL OR temperatura_min <= temperatura_max) AND (ph_min IS NULL OR ph_max IS NULL OR ph_min <= ph_max)");
                         });
                 });
 
@@ -5646,6 +6022,12 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_productos_grupos_producto_grupo_id");
+
+                    b.HasOne("JRTropicalFish.Domain.Sanidad.ZonaManejo", null)
+                        .WithMany()
+                        .HasForeignKey("ZonaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_productos_zonas_manejo_zona_id");
                 });
 
             modelBuilder.Entity("JRTropicalFish.Domain.Catalogos.ProductoCentroAcopio", b =>
@@ -6360,6 +6742,15 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_recepciones_lineas_recepciones_recepcion_id");
                 });
 
+            modelBuilder.Entity("JRTropicalFish.Domain.Maestros.GrupoProducto", b =>
+                {
+                    b.HasOne("JRTropicalFish.Domain.Sanidad.ZonaManejo", null)
+                        .WithMany()
+                        .HasForeignKey("ZonaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_grupos_producto_zonas_manejo_zona_id");
+                });
+
             modelBuilder.Entity("JRTropicalFish.Domain.Sanidad.Dieta", b =>
                 {
                     b.HasOne("JRTropicalFish.Domain.Sanidad.Alimento", null)
@@ -6380,6 +6771,23 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ProductoId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_dietas_productos_producto_id");
+                });
+
+            modelBuilder.Entity("JRTropicalFish.Domain.Sanidad.EnfermedadMedicamento", b =>
+                {
+                    b.HasOne("JRTropicalFish.Domain.Sanidad.Enfermedad", null)
+                        .WithMany()
+                        .HasForeignKey("EnfermedadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_enfermedad_medicamentos_enfermedades_enfermedad_id");
+
+                    b.HasOne("JRTropicalFish.Domain.Sanidad.Medicamento", null)
+                        .WithMany()
+                        .HasForeignKey("MedicamentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_enfermedad_medicamentos_medicamentos_medicamento_id");
                 });
 
             modelBuilder.Entity("JRTropicalFish.Domain.Sanidad.FichaTecnica", b =>
@@ -6409,6 +6817,34 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_medicamentos_incompatibles_medicamentos_medicamento_id");
                 });
 
+            modelBuilder.Entity("JRTropicalFish.Domain.Sanidad.PlanFortalecimiento", b =>
+                {
+                    b.HasOne("JRTropicalFish.Domain.Maestros.GrupoProducto", null)
+                        .WithMany()
+                        .HasForeignKey("GrupoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_planes_fortalecimiento_grupos_producto_grupo_id");
+
+                    b.HasOne("JRTropicalFish.Domain.Sanidad.Medicamento", null)
+                        .WithMany()
+                        .HasForeignKey("MedicamentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_planes_fortalecimiento_medicamentos_medicamento_id");
+
+                    b.HasOne("JRTropicalFish.Domain.Catalogos.Producto", null)
+                        .WithMany()
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_planes_fortalecimiento_productos_producto_id");
+
+                    b.HasOne("JRTropicalFish.Domain.Sanidad.ZonaManejo", null)
+                        .WithMany()
+                        .HasForeignKey("ZonaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_planes_fortalecimiento_zonas_manejo_zona_id");
+                });
+
             modelBuilder.Entity("JRTropicalFish.Domain.Sanidad.Protocolo", b =>
                 {
                     b.HasOne("JRTropicalFish.Domain.Seguridad.Usuario", null)
@@ -6429,6 +6865,12 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_protocolos_cuencas_cuenca_id");
 
+                    b.HasOne("JRTropicalFish.Domain.Sanidad.Enfermedad", null)
+                        .WithMany()
+                        .HasForeignKey("EnfermedadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_protocolos_enfermedades_enfermedad_id");
+
                     b.HasOne("JRTropicalFish.Domain.Maestros.GrupoProducto", null)
                         .WithMany()
                         .HasForeignKey("GrupoId")
@@ -6440,6 +6882,12 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ProductoId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_protocolos_productos_producto_id");
+
+                    b.HasOne("JRTropicalFish.Domain.Sanidad.ZonaManejo", null)
+                        .WithMany()
+                        .HasForeignKey("ZonaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_protocolos_zonas_manejo_zona_id");
                 });
 
             modelBuilder.Entity("JRTropicalFish.Domain.Sanidad.ProtocoloPaso", b =>
@@ -6478,6 +6926,29 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_registros_alimentacion_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("JRTropicalFish.Domain.Sanidad.RegistroFortalecimiento", b =>
+                {
+                    b.HasOne("JRTropicalFish.Domain.Inventario.Acuario", null)
+                        .WithMany()
+                        .HasForeignKey("AcuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_registros_fortalecimiento_acuarios_acuario_id");
+
+                    b.HasOne("JRTropicalFish.Domain.Sanidad.PlanFortalecimiento", null)
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_registros_fortalecimiento_planes_fortalecimiento_plan_id");
+
+                    b.HasOne("JRTropicalFish.Domain.Seguridad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_registros_fortalecimiento_usuarios_usuario_id");
                 });
 
             modelBuilder.Entity("JRTropicalFish.Domain.Sanidad.ReservaDespacho", b =>
@@ -6524,6 +6995,12 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CreadoPorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_tratamientos_usuarios_creado_por_id");
+
+                    b.HasOne("JRTropicalFish.Domain.Sanidad.Enfermedad", null)
+                        .WithMany()
+                        .HasForeignKey("EnfermedadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_tratamientos_enfermedades_enfermedad_id");
 
                     b.HasOne("JRTropicalFish.Domain.Sanidad.Protocolo", null)
                         .WithMany()

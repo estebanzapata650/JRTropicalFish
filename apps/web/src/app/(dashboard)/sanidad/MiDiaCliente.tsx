@@ -10,6 +10,7 @@ import {
   Droplets,
   PackageOpen,
   PlaneTakeoff,
+  Sprout,
   Syringe,
   TriangleAlert,
   Truck,
@@ -26,6 +27,8 @@ import {
 import {
   ACCIONES,
   MOTIVOS_AYUNO,
+  TIPOS_PRODUCTO,
+  VIAS_FORTALECIMIENTO,
   fechaCorta,
   horaCorta,
   num,
@@ -39,8 +42,10 @@ import {
   aplicarAction,
   crearTratamientoAction,
   omitirAction,
+  registrarFortalecimientoAction,
   ubicarAction,
 } from "./actions";
+import { InsigniaKit } from "./Insignias";
 
 type AcuarioOpcion = { id: string; codigo: string; litros: number | null };
 
@@ -49,7 +54,7 @@ const botonGrande = `${botonPrimarioClass} h-12 min-w-28`;
 const botonGrandeSecundario = `${botonSecundarioClass} h-12`;
 
 /**
- * Mi día en bodega: cuatro bloques de acción rápida, pensados para el celular. Cada acción es un toque;
+ * Mi día en bodega: cinco bloques de acción rápida, pensados para el celular. Cada acción es un toque;
  * la API valida y recalcula, y la pantalla se refresca.
  */
 export function MiDiaCliente({
@@ -89,6 +94,9 @@ export function MiDiaCliente({
     (a) => a.estado === "pendiente",
   ).length;
   const rojos = dia.alimentacion.filter((r) => !r.alimentar).length;
+  const pendientesFortalecer = dia.fortalecimiento.filter(
+    (f) => !f.hecho && !f.bloqueado,
+  ).length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -119,6 +127,12 @@ export function MiDiaCliente({
             texto: "Alimentar",
             n: dia.alimentacion.length,
             Icono: Utensils,
+          },
+          {
+            href: "#fortalecimiento",
+            texto: "Fortalecer",
+            n: pendientesFortalecer,
+            Icono: Sprout,
           },
           {
             href: "#salidas",
@@ -290,6 +304,12 @@ export function MiDiaCliente({
                     )}
                   </p>
                 ) : null}
+                {a.accion === "medicar" && (a.kitColor || a.medidas) ? (
+                  <p className="flex flex-wrap items-center gap-2 text-sm text-texto">
+                    <InsigniaKit color={a.kitColor} />
+                    {a.medidas ? <span>{a.medidas}</span> : null}
+                  </p>
+                ) : null}
                 {a.nota ? (
                   <p className="text-sm text-texto-suave">{a.nota}</p>
                 ) : null}
@@ -358,10 +378,73 @@ export function MiDiaCliente({
         ))}
       </Bloque>
 
-      {/* 4. Salidas */}
+      {/* 4. Fortalecimiento */}
+      <Bloque
+        id="fortalecimiento"
+        titulo="4. Fortalecimiento"
+        Icono={Sprout}
+        vacio="Hoy no toca fortalecer ningún acuario."
+      >
+        {dia.fortalecimiento.map((f) => (
+          <li
+            key={`${f.acuarioId}-${f.planId}`}
+            className={`flex flex-col gap-3 rounded-md border border-borde p-3 sm:flex-row sm:items-center sm:justify-between ${
+              f.hecho || f.bloqueado ? "bg-fondo-sutil" : "bg-superficie"
+            }`}
+          >
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="text-xs text-texto-suave">
+                {TIPOS_PRODUCTO[f.tipoProducto] ?? f.tipoProducto} · {f.para}
+              </p>
+              <p className="text-lg font-semibold text-texto">
+                {f.acuarioCodigo}{" "}
+                <span className="font-normal">· {f.medicamentoNombre}</span>
+              </p>
+              <p className="text-sm text-texto">
+                {VIAS_FORTALECIMIENTO[f.via] ?? f.via}
+                {f.dosis !== null
+                  ? ` · ${num(f.dosis)} ${unidad(f.unidad)}`
+                  : " · dosis pendiente del veterinario"}
+              </p>
+              {f.indicacion ? (
+                <p className="text-sm text-texto-suave">{f.indicacion}</p>
+              ) : null}
+              {f.bloqueado ? (
+                <p className="flex items-center gap-1 text-sm text-advertencia-texto">
+                  <Ban className="size-4" aria-hidden /> En ayuno: hoy no va
+                  en el alimento.
+                </p>
+              ) : null}
+              {f.hecho ? (
+                <p className="flex items-center gap-1 text-sm text-texto-suave">
+                  <CircleCheck className="size-4 text-exito-texto" aria-hidden />
+                  Hecho por {f.usuarioNombre ?? "—"}
+                </p>
+              ) : null}
+            </div>
+            {!f.hecho && !f.bloqueado && operar ? (
+              <button
+                type="button"
+                disabled={pendiente}
+                className={botonGrande}
+                onClick={() =>
+                  correr(
+                    () => registrarFortalecimientoAction(f.acuarioId, f.planId),
+                    `${f.acuarioCodigo}: fortalecimiento registrado.`,
+                  )
+                }
+              >
+                Hecho
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </Bloque>
+
+      {/* 5. Salidas */}
       <Bloque
         id="salidas"
-        titulo="4. Salidas y despachos"
+        titulo="5. Salidas y despachos"
         Icono={Truck}
         vacio="No hay salidas reservadas para hoy ni mañana."
       >

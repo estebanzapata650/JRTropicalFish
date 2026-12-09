@@ -62,6 +62,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Embarque> Embarques => Set<Embarque>();
     public DbSet<Medicamento> Medicamentos => Set<Medicamento>();
     public DbSet<Tratamiento> Tratamientos => Set<Tratamiento>();
+    public DbSet<ZonaManejo> ZonasManejo => Set<ZonaManejo>();
+    public DbSet<Enfermedad> Enfermedades => Set<Enfermedad>();
+    public DbSet<PlanFortalecimiento> PlanesFortalecimiento => Set<PlanFortalecimiento>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -88,9 +91,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             {
                 t.HasCheckConstraint("ck_medicamentos_tipo_dosis", EnLista("tipo_dosis", TiposDosis.Todos));
                 t.HasCheckConstraint("ck_medicamentos_unidad", EnLista("unidad", UnidadesSanidad.Medicamento));
+                t.HasCheckConstraint("ck_medicamentos_tipo_producto", EnLista("tipo_producto", TiposProductoSanidad.Todos));
+                t.HasCheckConstraint("ck_medicamentos_kit_color", "kit_color IS NULL OR " + EnLista("kit_color", KitsColor.Todos));
                 t.HasCheckConstraint(
                     "ck_medicamentos_dosis",
-                    "dosis_cantidad > 0 AND dosis_base > 0 AND (dosis_maxima IS NULL OR dosis_maxima >= dosis_cantidad) "
+                    "(dosis_cantidad IS NULL OR dosis_cantidad > 0) AND dosis_base > 0 AND (dosis_maxima IS NULL OR dosis_cantidad IS NULL OR dosis_maxima >= dosis_cantidad) "
                     + "AND dias_retiro >= 0 AND (exposicion_minutos IS NULL OR exposicion_minutos > 0)");
             });
             entity.HasKey(e => e.Id);
@@ -100,6 +105,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(e => e.Presentacion).HasMaxLength(120);
             entity.Property(e => e.Unidad).HasMaxLength(10).IsRequired();
             entity.Property(e => e.TipoDosis).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.TipoProducto).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.KitColor).HasMaxLength(10);
             entity.Property(e => e.DosisCantidad).HasPrecision(12, 4);
             entity.Property(e => e.DosisMaxima).HasPrecision(12, 4);
             entity.Property(e => e.DosisBase).HasPrecision(12, 4);
@@ -179,6 +186,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.ToTable("protocolos", t =>
             {
                 t.HasCheckConstraint("ck_protocolos_estado", EnLista("estado", EstadosProtocolo.Todos));
+                t.HasCheckConstraint("ck_protocolos_tipo", EnLista("tipo", TiposProtocolo.Todos));
+                t.HasCheckConstraint("ck_protocolos_enfermedad", "enfermedad_id IS NULL OR tipo = 'tratamiento'");
                 t.HasCheckConstraint(
                     "ck_protocolos_dias",
                     "(dias_cuarentena IS NULL OR dias_cuarentena BETWEEN 1 AND 120) AND ayuno_inicial_horas BETWEEN 0 AND 168 "
@@ -189,7 +198,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(e => e.Nombre).HasMaxLength(150).IsRequired();
             entity.Property(e => e.Descripcion).HasMaxLength(2000);
             entity.Property(e => e.Estado).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Tipo).HasMaxLength(20).IsRequired().HasDefaultValue(TiposProtocolo.Preventivo);
             entity.HasIndex(e => e.Codigo).IsUnique();
+            entity.HasOne<ZonaManejo>().WithMany().HasForeignKey(e => e.ZonaId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Enfermedad>().WithMany().HasForeignKey(e => e.EnfermedadId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Producto>().WithMany().HasForeignKey(e => e.ProductoId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<GrupoProducto>().WithMany().HasForeignKey(e => e.GrupoId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<CentroAcopio>().WithMany().HasForeignKey(e => e.CentroAcopioId).OnDelete(DeleteBehavior.Restrict);
@@ -235,7 +247,88 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasIndex(e => new { e.AcuarioId, e.Estado });
             entity.HasOne<Acuario>().WithMany().HasForeignKey(e => e.AcuarioId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Protocolo>().WithMany().HasForeignKey(e => e.ProtocoloId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Enfermedad>().WithMany().HasForeignKey(e => e.EnfermedadId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Usuario>().WithMany().HasForeignKey(e => e.CreadoPorId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ZonaManejo>(entity =>
+        {
+            entity.ToTable("zonas_manejo", t =>
+            {
+                t.HasCheckConstraint("ck_zonas_manejo_color", EnLista("color", ColoresZona.Todos));
+                t.HasCheckConstraint(
+                    "ck_zonas_manejo_valores",
+                    "horas_ayuno_vuelo BETWEEN 48 AND 168 AND (temperatura_min IS NULL OR temperatura_max IS NULL OR temperatura_min <= temperatura_max) "
+                    + "AND (ph_min IS NULL OR ph_max IS NULL OR ph_min <= ph_max)");
+            });
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Codigo).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Nombre).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Color).HasMaxLength(10).IsRequired();
+            entity.Property(e => e.TemperaturaMin).HasPrecision(4, 1);
+            entity.Property(e => e.TemperaturaMax).HasPrecision(4, 1);
+            entity.Property(e => e.PhMin).HasPrecision(4, 2);
+            entity.Property(e => e.PhMax).HasPrecision(4, 2);
+            entity.Property(e => e.Descripcion).HasMaxLength(1000);
+            entity.Property(e => e.Activo).HasDefaultValue(true);
+            entity.HasIndex(e => e.Codigo).IsUnique();
+        });
+
+        modelBuilder.Entity<Enfermedad>(entity =>
+        {
+            entity.ToTable("enfermedades", t => t.HasCheckConstraint("ck_enfermedades_tipo", EnLista("tipo", TiposEnfermedad.Todos)));
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Codigo).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Nombre).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.Agente).HasMaxLength(200);
+            entity.Property(e => e.Tipo).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Organos).HasMaxLength(300);
+            entity.Property(e => e.Signos).HasMaxLength(1000);
+            entity.Property(e => e.Fuente).HasMaxLength(500);
+            entity.Property(e => e.Nota).HasMaxLength(1000);
+            entity.Property(e => e.Activo).HasDefaultValue(true);
+            entity.HasIndex(e => e.Codigo).IsUnique();
+        });
+
+        modelBuilder.Entity<EnfermedadMedicamento>(entity =>
+        {
+            entity.ToTable("enfermedad_medicamentos");
+            entity.HasKey(e => new { e.EnfermedadId, e.MedicamentoId });
+            entity.Property(e => e.Pauta).HasMaxLength(500);
+            entity.Property(e => e.Fuente).HasMaxLength(300);
+            entity.HasOne<Enfermedad>().WithMany().HasForeignKey(e => e.EnfermedadId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Medicamento>().WithMany().HasForeignKey(e => e.MedicamentoId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PlanFortalecimiento>(entity =>
+        {
+            entity.ToTable("planes_fortalecimiento", t =>
+            {
+                t.HasCheckConstraint(
+                    "ck_planes_fortalecimiento_destino",
+                    "(zona_id IS NOT NULL)::int + (grupo_id IS NOT NULL)::int + (producto_id IS NOT NULL)::int = 1");
+                t.HasCheckConstraint("ck_planes_fortalecimiento_via", EnLista("via", ViasFortalecimiento.Todas));
+                t.HasCheckConstraint("ck_planes_fortalecimiento_cada", "cada_dias BETWEEN 1 AND 30");
+            });
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Via).HasMaxLength(10).IsRequired();
+            entity.Property(e => e.Nota).HasMaxLength(300);
+            entity.Property(e => e.Activo).HasDefaultValue(true);
+            entity.HasOne<ZonaManejo>().WithMany().HasForeignKey(e => e.ZonaId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<GrupoProducto>().WithMany().HasForeignKey(e => e.GrupoId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Producto>().WithMany().HasForeignKey(e => e.ProductoId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Medicamento>().WithMany().HasForeignKey(e => e.MedicamentoId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<RegistroFortalecimiento>(entity =>
+        {
+            entity.ToTable("registros_fortalecimiento");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.UsuarioNombre).HasMaxLength(200);
+            entity.HasIndex(e => new { e.AcuarioId, e.PlanId, e.Fecha }).IsUnique();
+            entity.HasOne<Acuario>().WithMany().HasForeignKey(e => e.AcuarioId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<PlanFortalecimiento>().WithMany().HasForeignKey(e => e.PlanId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Usuario>().WithMany().HasForeignKey(e => e.UsuarioId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<TratamientoAplicacion>(entity =>
@@ -1111,6 +1204,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         ConfigurarCatalogo<Area>(modelBuilder, "areas");
         ConfigurarCatalogo<TipoContrato>(modelBuilder, "tipos_contrato");
         ConfigurarCatalogo<GrupoProducto>(modelBuilder, "grupos_producto");
+        modelBuilder.Entity<GrupoProducto>().HasOne<ZonaManejo>().WithMany().HasForeignKey(e => e.ZonaId).OnDelete(DeleteBehavior.Restrict);
         ConfigurarCatalogo<Cuenca>(modelBuilder, "cuencas");
         ConfigurarCatalogo<Aerolinea>(modelBuilder, "aerolineas");
         ConfigurarCatalogo<AgenteCarga>(modelBuilder, "agentes_carga");
@@ -1206,6 +1300,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasIndex(e => e.Codigo).IsUnique().HasFilter("eliminado_en IS NULL");
             entity.HasIndex(e => e.GrupoId);
             entity.HasOne<GrupoProducto>().WithMany().HasForeignKey(e => e.GrupoId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ZonaManejo>().WithMany().HasForeignKey(e => e.ZonaId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<ProductoCentroAcopio>(entity =>

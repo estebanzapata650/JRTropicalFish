@@ -4,7 +4,7 @@ using JRTropicalFish.Infrastructure.Informes;
 
 namespace JRTropicalFish.Tests.Exportaciones;
 
-/// <summary>Los documentos del embarque en Excel: el mismo modelo del PDF con el formato de la proforma y las cifras como números.</summary>
+/// <summary>Los documentos del embarque en Excel: el mismo modelo del PDF con el aspecto del libro de formatos comerciales y las cifras como números.</summary>
 public class DocumentoExcelTests
 {
     private static InformeModelo Modelo() => new(
@@ -21,9 +21,14 @@ public class DocumentoExcelTests
                 ["TE075", "Paracheirodon Axelrodi", "1,200", "0.06", "72.00"],
             ])
             {
+                ColumnasMoneda = [3, 4],
                 Totales = [["", "Subtotal", "1,212", "", "150.00"]],
             },
-        ]);
+        ])
+    {
+        EmpresaDatos = ["NIT: 830058328-1"],
+        CodigoFormato = "PM-COM-VTA-005",
+    };
 
     [Fact]
     public void Las_cifras_quedan_como_numeros_y_los_codigos_como_texto()
@@ -34,7 +39,8 @@ public class DocumentoExcelTests
 
         var encabezado = celdas.Single(c => c.GetString() == "SCIENTIFIC NAME");
         Assert.True(encabezado.Style.Font.Bold);
-        Assert.Equal(XLColor.FromHtml("#DDEBF7"), encabezado.Style.Fill.BackgroundColor);
+        Assert.Equal(XLFillPatternValues.None, encabezado.Style.Fill.PatternType);
+        Assert.Equal("Arial Nova", encabezado.Style.Font.FontName);
 
         var fila = encabezado.Address.RowNumber + 2;
         var col = encabezado.Address.ColumnNumber;
@@ -43,7 +49,8 @@ public class DocumentoExcelTests
         Assert.Equal(1200m, hoja.Cell(fila, col + 1).GetValue<decimal>());
         Assert.Equal("#,##0", hoja.Cell(fila, col + 1).Style.NumberFormat.Format);
         Assert.Equal(0.06m, hoja.Cell(fila, col + 2).GetValue<decimal>());
-        Assert.Equal("#,##0.00", hoja.Cell(fila, col + 2).Style.NumberFormat.Format);
+        // Dólares en formato contable, como el libro.
+        Assert.StartsWith("_-$ * #,##0.00_-", hoja.Cell(fila, col + 2).Style.NumberFormat.Format);
 
         var total = hoja.Cell(fila + 1, col + 3);
         Assert.Equal(150m, total.GetValue<decimal>());
@@ -51,8 +58,11 @@ public class DocumentoExcelTests
 
         // La guía con guion y el número de la nota quedan como texto.
         Assert.Contains(celdas, c => c.GetString() == "157-32853470");
-        Assert.Contains(celdas, c => c.GetString() == "CREDIT NOTE");
-        Assert.Contains(celdas, c => c.GetString() == "JR TROPICAL FISH LTDA");
+        Assert.Contains(celdas, c => c.GetString() == "Credit note");
+        Assert.Contains(celdas, c => c.GetString() == "Commercial Management");
+        Assert.Contains(celdas, c => c.GetString() == "PM-COM-VTA-005");
+        var empresa = celdas.Single(c => c.GetString() == "JR TROPICAL FISH LTDA");
+        Assert.Equal(XLColor.FromHtml("#002060"), empresa.Style.Font.FontColor);
     }
 
     [Fact]

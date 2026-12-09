@@ -138,5 +138,6 @@ public static class DocumentosComerciales
             ],
             Horizontal = true,
             Pie = en ? m.Empresa.RazonSocial : $"{m.Empresa.RazonSocial} · documento generado por el sistema",
+            Cultura = en ? null : "es-CO",
         };
 }

@@ -65,23 +65,28 @@ cada tema está en `docs/`; aquí va lo necesario para no romper nada.
   líneas. El pedido llena precios desde la cotización aprobada o una lista. Reglas en `docs/dominio/crm.md`.
 - **Buscador en los formularios** (`components/SelectorBuscable.tsx`): toda lista de registros (clientes,
   proveedores, productos, acuarios, usuarios…) filtra mientras se escribe, por texto o por iniciales.
-- **Sanidad** (2026-11-22, fase 1): **Mi día** del operario (llegadas con profilaxis sugerida, medicación con
+- **Sanidad** (2026-11-22, fase 1; planificador semanal 2026-12-09): **Mi día** del operario (llegadas con profilaxis sugerida, medicación con
   la dosis calculada por litraje, ronda de alimentación con semáforo verde/rojo, salidas), **Tablero de acuarios**
   (Kanban: por llegar, aclimatación, cuarentena, estable, ayuno pre-vuelo), **Tratamientos**, **Protocolos**
   (solo los aprobados por el veterinario se sugieren), **Medicamentos** (13 de los reportes AQUAVET),
   **Alimentos y dietas**, **Fichas técnicas** y **Reservas de despacho** en el picking. Ayuno firme de 48 h antes
-  del vuelo; acuario en tratamiento o retiro no se reserva ni despacha (`JR004`). Fase 2: planificador semanal e
-  importación del PDF de fichas. Reglas en `docs/dominio/sanidad.md`.
+  del vuelo; acuario en tratamiento o retiro no se reserva ni despacha (`JR004`). Fase 2: **Planificador semanal**
+  (`/sanidad/planificador`: acuarios × lunes a domingo, PDF/Excel) e importación del PDF de fichas.
+- **Manejo EXPRESS-5** (2026-12-09): medicación en secciones (preventiva, tratamientos, fortalecimiento, agua y empaque) por
+  tipo de producto; **Enfermedades** de los reportes AQUAVET con la pauta literal; **Zonas de manejo** (roja 60 h, amarilla y verde
+  48 h) por grupo con excepción por especie, que fijan el ayuno pre-vuelo del acuario; kits de color con **factor** (1 medida = 50 L);
+  planes de **fortalecimiento** con registro en Mi día. Medicamentos sin dosis («pendiente del veterinario») no entran en un
+  protocolo aprobado. PRT-002 EXPRESS-5 en borrador. Reglas en `docs/dominio/sanidad.md`.
 - **Fichas técnicas importadas** (2026-11-26): `npm run sanidad:importar-fichas -- "<pdf>"` lee el PDF FT.CA.01 por
   coordenadas (`scripts/extraer-palabras-pdf`, PdfPig) y carga 320 fichas (pH, GH, temperatura, procedencia,
   características, dimorfismo, etología, empaque); lo dudoso queda en `docs/temp/fichas-revision.csv`.
 - Transversales listos para usar: auditoría (`auditoria` + `ComparadorAuditoria`), archivos S3
   (`IAlmacenArchivos`, `ClaveArchivo`, `DetectorTipoArchivo`), PDF (`IGeneradorInformePdf`), correo
   (`IServicioCorreo`, proveedores `Disco` / `SendGrid`, modo pruebas), `Resultado<T>`, `IReloj`.
-- Health check con Postgres en `/api/v1/health`. 210 pruebas unitarias en verde.
+- Health check con Postgres en `/api/v1/health`. 318 pruebas unitarias en verde.
 - Producción: `docker-compose.prod.yml` (Caddy, web, api, postgres, backup), Dockerfiles, `.env.prod.example`.
 
-**Pendiente (por fases, ver `docs/dominio/modulos.md`)**: resto de Catálogos (datos extra de especie), Inventario (conteos, ajustes con aprobación, PDFs), Sanidad fase 2 (planificador semanal), Importaciones,
+**Pendiente (por fases, ver `docs/dominio/modulos.md`)**: resto de Catálogos (datos extra de especie), Inventario (conteos, ajustes con aprobación, PDFs), Sanidad fase 2 (inventario y costo de insumos), Importaciones,
 Exportaciones (documentos AUNAP/aduana pendientes con gerencia), Reportes. Recuperación de contraseña por correo. CI/CD (fase 2).
 
 ## Descripción del proyecto
@@ -287,6 +292,10 @@ Separar "registrar" de "aprobar/cerrar" cuando las responsabilidades difieren (e
   sale de `ClaveArchivo` (sin datos del usuario). Máximo 10 MB.
 - S3 autoalojado: `UseChunkEncoding = false` (ya en `AlmacenArchivosS3`).
 - PDF: el módulo arma un `InformeModelo`; nunca usar QuestPDF fuera de `GeneradorInformePdfQuestPdf`.
+- PDF y Excel copian el libro «PM-COM-VTA. Formatos Comerciales» (`Infrastructure/Informes/EstiloComercial.cs`): Arial Nova 10
+  (en el servidor cae en Arial / Liberation Sans: `fonts-liberation` en `api.Dockerfile`), empresa en azul #002060, código del
+  formato (`CodigoFormato`) y fecha a la derecha, tablas sin relleno con marco grueso, dólares con `ColumnasMoneda`, despedida
+  con `SeccionDespedida` y datos bancarios con `SeccionTexto { Destacado = true }`.
   En Linux necesita `libfontconfig1` (ya en `api.Dockerfile`).
 
 ### Web
