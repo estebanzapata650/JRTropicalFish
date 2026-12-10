@@ -1,6 +1,6 @@
 # Revisión: huecos pendientes y guía de pruebas
 
-> Fecha: 22/11/2026. Para revisar con gerencia, el veterinario y bodega, y para probar el sistema de punta a punta
+> Fecha: 22/11/2026 (huecos actualizados el 10/12/2026). Para revisar con gerencia, el veterinario y bodega, y para probar el sistema de punta a punta
 > antes de salir a producción. Cada punto tiene una casilla para marcarlo.
 >
 > Para ver este archivo con formato en VS Code: clic derecho → **Abrir vista previa** (Ctrl+Shift+V).
@@ -27,6 +27,9 @@
 | ☐ | **Tiempos de retiro** | Todos los medicamentos están en 0 días: el acuario se puede despachar al día siguiente de terminar el tratamiento | Días de retiro por medicamento |
 | ☐ | **Medicamentos que no se combinan** | No hay ninguno marcado | La lista de incompatibilidades |
 | ☐ | **Sensibilidad química por especie** | El campo existe en la ficha técnica, vacío | Qué especies no toleran qué medicamentos (p. ej. cobre) |
+| ☐ | **Dosis de los productos EXPRESS-5**: AMONIO, HUMICO, EUGENOL y VITCB están sin dosis («pendiente del veterinario») | No se pueden usar en un protocolo aprobado ni en un tratamiento | La dosis de referencia de cada uno (Sanidad → Medicamentos) |
+| ☐ | **Protocolo PRT-002 «EXPRESS-5 (5 días)»** en borrador | No se sugiere a nadie | Revisarlo, completar lo que va como observación y aprobarlo |
+| ☐ | **Planes de fortalecimiento** (vitaminas, minerales, probióticos) | No hay ninguno: Mi día no muestra el bloque | Qué producto, por qué zona, grupo o especie, por agua o alimento y cada cuántos días (Sanidad → Zonas y fortalecimiento) |
 | ☐ | **Dosis ajustadas** | El sistema calcula la dosis proporcional a los litros. Para 80 L, el reporte de Fenlak indica 1,8 mL y la proporción da 1,6 | Confirmar si se usa la proporción o una tabla propia. El operario puede registrar la cantidad real |
 
 ## A3. Esperan datos de bodega
@@ -34,6 +37,7 @@
 | ✔ | Hueco | Por qué importa |
 |---|---|---|
 | ☐ | **Litraje de los acuarios** (Inventario → Acuarios). Solo 3 lo tienen | **Sin litraje no se calcula ninguna dosis.** Es lo más urgente |
+| ☐ | **Zona de manejo** de los grupos CH, CR, OT, PC y ST (Sanidad → Zonas y fortalecimiento). *Panaque suttonorum* no está en el catálogo | Sin zona, el acuario usa el ayuno general de 48 h y no recibe planes de fortalecimiento por zona |
 | ☐ | **Dietas por grupo de especies** (Sanidad → Alimentos y dietas). No hay ninguna | Sin dieta, la ronda de alimentación no dice qué dar ni cuánto |
 | ☐ | **Responsable de cada acuario** (Sanidad → Configuración) | Aparece en el tablero; hoy todos dicen «Sin responsable» |
 | ☐ | **Datos bancarios, firmante y logo** (Exportaciones → Configuración) | Salen en la preinvoice y la factura |
@@ -56,7 +60,8 @@
 | ✔ | Qué | Detalle |
 |---|---|---|
 | ☐ | Lotes de prueba **LOT-0696 a LOT-0702** (saldo inicial del 30/11/2026) | Stock creado para recorrer el pedido PC-0001: LO045 (A102, 50), LO055 (A103, 50), LO225 (A104, 50), LO272 (A105, 10), LO290 (A106, 100), LO310 (A107, 100) y PT090 (A109, 16) |
-| ☐ | Venta **VTA-803** (Thai Sun Sea Trading) y su pedido **PC-0001**, con el embarque que se le cree | Creados para probar la ruta completa |
+| ☑ | Venta **VTA-803** y pedido **PC-0001**; VTA-804 / PC-0002 con COT-001, EXP-001 | Borrados el 02/12/2026 |
+| ☐ | Pedidos a proveedor de muestra **PP-MUESTRA** (Leticia, 12/12) y **PP-MUESTRA-2** (Inírida, 17/12) | Para ver las llegadas en el planificador. **No recibirlos** (crearían lotes) |
 
 ## A4. Huecos de integración (para decidir en las pruebas con el equipo)
 
@@ -74,10 +79,12 @@
 | ✔ | Qué | Módulo |
 |---|---|---|
 | ☑ | Planificador semanal (acuarios × lunes a domingo: alimentación, cambios de agua, medicación y ayunos proyectados) | Sanidad, fase 2 |
-| ☐ | Importar el PDF de fichas técnicas (≈ 300 especies) | Sanidad, fase 2 |
+| ☑ | Importar el PDF de fichas técnicas (320 especies) | Sanidad, fase 2 |
+| ☑ | EXPRESS-5: medicación en secciones, enfermedades, zonas, kits y fortalecimiento; llegadas de dos semanas en el planificador | Sanidad |
+| ☐ | Informe ICA | Exportaciones |
 | ☐ | Inventario y costo de insumos (medicamentos, alimento) | Sanidad |
 | ☐ | Conteos físicos, ajustes con aprobación y PDFs | Inventario |
-| ☐ | Aerolíneas y demás maestros | Catálogos |
+| ☑ | Aerolíneas y demás maestros de logística | Catálogos |
 | ☐ | Compras al exterior: documentos, CITES, guía aérea, DOA de llegada, costos de nacionalización | Importaciones |
 | ☐ | Reportes | Reportes |
 | ☐ | Recuperar la contraseña por correo | Seguridad |
