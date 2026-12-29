@@ -357,6 +357,67 @@ export function EtapaEmbarque({
  * Lo despachado de verdad frente a la preinvoice aprobada, por especie: adiciones (más peces o especies que no estaban) y
  * faltantes. Sale del empaque; no cambia la preinvoice.
  */
+/**
+ * Especies empacadas por encima de lo que salió del inventario en el picking del pedido. Esos peces no tienen lote: el
+ * inventario no los descontó y el certificado de trazabilidad no los incluye.
+ */
+export function faltantesPicking(d: EmbarqueDetalle) {
+  if (!d.pedido || d.empaque.length === 0) return [];
+  const filas = new Map<string, { codigo: string; nombre: string; empacado: number; despachado: number }>();
+  for (const x of d.empaque) {
+    const f = filas.get(x.productoId) ?? { codigo: x.productoCodigo, nombre: x.nombreCientifico, empacado: 0, despachado: 0 };
+    f.empacado += x.cantidad;
+    filas.set(x.productoId, f);
+  }
+  for (const x of d.pedido.porEspecie) {
+    const f = filas.get(x.productoId);
+    if (f) f.despachado += x.despachada;
+  }
+  return [...filas.values()].filter((f) => f.empacado > f.despachado).map((f) => ({ ...f, faltan: f.empacado - f.despachado }));
+}
+
+/** Aviso cuando el empaque lleva peces que no salieron del inventario (picking incompleto). */
+export function AvisoPicking({ d }: { d: EmbarqueDetalle }) {
+  const faltantes = faltantesPicking(d);
+  if (faltantes.length === 0 || !d.pedido) return null;
+  const total = faltantes.reduce((s, f) => s + f.faltan, 0);
+  return (
+    <section role="status" aria-labelledby="titulo-aviso-picking" className="flex flex-col gap-2 rounded-md bg-advertencia-fondo px-3 py-3 text-sm text-advertencia-texto">
+      <h2 id="titulo-aviso-picking" className="font-semibold">
+        Empacado sin salida del inventario: {total.toLocaleString("es-CO")} peces
+      </h2>
+      <p>
+        Estas especies están en las cajas, pero no se registró su salida en el picking del pedido {d.pedido.codigo}. No se
+        descontaron del inventario y no entran en el certificado de trazabilidad (no se sabe de qué acuario ni de qué lote salieron).
+      </p>
+      <ul className="flex flex-col gap-1">
+        {faltantes.map((f) => (
+          <li key={f.codigo} className="flex items-baseline justify-between gap-3">
+            <span className="min-w-0">
+              <span className="mr-1 font-mono text-xs">{f.codigo}</span>
+              <span className="italic">{f.nombre}</span>
+              <span className="block text-xs">
+                Empacados {f.empacado.toLocaleString("es-CO")} · despachados en picking {f.despachado.toLocaleString("es-CO")}
+              </span>
+            </span>
+            <span className="shrink-0 font-medium tabular-nums">Faltan {f.faltan.toLocaleString("es-CO")}</span>
+          </li>
+        ))}
+      </ul>
+      {["confirmado", "en_preparacion"].includes(d.pedido.estado) ? (
+        <a href={`/crm/pedidos?id=${d.pedido.id}`} className="self-start font-medium underline underline-offset-2">
+          Ir al pedido {d.pedido.codigo} para hacer el picking
+        </a>
+      ) : (
+        <p className="text-xs">
+          El pedido {d.pedido.codigo} ya está {(ESTADOS_PEDIDO_CLIENTE[d.pedido.estado] ?? d.pedido.estado).toLowerCase()}: su picking
+          quedó cerrado y estos peces se quedan sin trazabilidad. En los próximos embarques, el picking va antes del empaque.
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function DiferenciasPreinvoice({ d }: { d: EmbarqueDetalle }) {
   if (d.empaque.length === 0 && !d.pedido?.despachadas && d.adiciones.length === 0) return null;
   const filas = new Map<string, { codigo: string; nombre: string; pedido: number; adicion: number; despachado: number; empacado: number }>();

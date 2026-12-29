@@ -23,7 +23,7 @@ import {
 import { SelectorProducto } from "../../inventario/comun";
 import { guardarEmpaqueAction } from "../actions";
 import { EncabezadoTabla, TablaResponsive } from "@/components/campos";
-import { Aviso, BotonesDocumento, CampoFila, DiferenciasPreinvoice, numero } from "./comun";
+import { Aviso, AvisoPicking, BotonesDocumento, CampoFila, DiferenciasPreinvoice, faltantesPicking, numero } from "./comun";
 import { CostoEmpaque } from "./CostoEmpaque";
 
 type Fila = {
@@ -445,6 +445,7 @@ export function PasoEmpaque({
         del empaque: {cifra(d.calculos.factura.subtotalPeces)} USD guardados.
       </p>
       <DiferenciasPreinvoice d={d} />
+      <AvisoPicking d={d} />
       <BotonesDocumento
         embarqueId={d.embarque.id}
         tipo="empaque"
@@ -459,6 +460,11 @@ export function PasoEmpaque({
             Para el cliente, en inglés: lotes despachados, origen, días en bodega, aclimatación y cuarentena, medicación
             aplicada y alimentación registrada en Sanidad.
           </p>
+          {faltantesPicking(d).length > 0 ? (
+            <p className="text-xs font-medium text-advertencia-texto">
+              Solo incluye lo despachado en el picking: faltan especies empacadas (ver el aviso de arriba).
+            </p>
+          ) : null}
           <BotonesDocumento
             embarqueId={d.embarque.id}
             tipo="trazabilidad"
