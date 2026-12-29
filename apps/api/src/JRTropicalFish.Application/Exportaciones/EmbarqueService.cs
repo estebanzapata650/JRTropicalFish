@@ -41,7 +41,8 @@ public class EmbarqueService(
     IUsuarioActual usuario,
     IReloj reloj,
     IMaestroRepository maestros,
-    ServicioAuditoria auditoria)
+    ServicioAuditoria auditoria,
+    CertificadoTrazabilidadService certificado)
 {
     public const string Entidad = "Embarque";
     public const string Prefijo = "EXP";
@@ -815,7 +816,28 @@ public class EmbarqueService(
             e = (await embarques.ObtenerAsync(id, ct))!;
         }
 
-        var modelo = await ModeloAsync(e, tipo, ct);
+        InformeModelo modelo;
+        if (tipo == TiposDocumentoEmbarque.Trazabilidad)
+        {
+            // El certificado sale de lo despachado en el pedido de cliente del embarque.
+            if (e.PedidoClienteId is not { } pedidoId)
+            {
+                return Error.Validacion("El embarque no tiene pedido de cliente: el certificado de trazabilidad sale de sus despachos.");
+            }
+
+            var certificadoModelo = await certificado.ModeloAsync(pedidoId, e, ct);
+            if (!certificadoModelo.Exitoso)
+            {
+                return certificadoModelo.Error!;
+            }
+
+            modelo = certificadoModelo.Valor;
+        }
+        else
+        {
+            modelo = await ModeloAsync(e, tipo, ct);
+        }
+
         var bytes = excel ? generadorExcel.Generar(modelo) : generadorPdf.Generar(modelo);
         var numeroArchivo = tipo == TiposDocumentoEmbarque.SolicitudAunap ? (await aunap.TramitesAsync(e.Id, ct))?.ProformaNumero : null;
         return new InformePdf(bytes, NombreArchivo(e, tipo, numeroArchivo, excel ? ".xlsx" : ".pdf"));
@@ -1153,6 +1175,7 @@ public class EmbarqueService(
         TiposDocumentoEmbarque.SolicitudAunap => "Proforma",
         TiposDocumentoEmbarque.PackingAduana => "Customs packing list",
         TiposDocumentoEmbarque.FacturaAduana => "Customs invoice",
+        TiposDocumentoEmbarque.Trazabilidad => CertificadoTrazabilidadService.Nombre,
         _ => "Balance",
     };
 

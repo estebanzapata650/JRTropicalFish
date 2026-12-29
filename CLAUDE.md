@@ -83,7 +83,10 @@ cada tema está en `docs/`; aquí va lo necesario para no romper nada.
 - Transversales listos para usar: auditoría (`auditoria` + `ComparadorAuditoria`), archivos S3
   (`IAlmacenArchivos`, `ClaveArchivo`, `DetectorTipoArchivo`), PDF (`IGeneradorInformePdf`), correo
   (`IServicioCorreo`, proveedores `Disco` / `SendGrid`, modo pruebas), `Resultado<T>`, `IReloj`.
-- Health check con Postgres en `/api/v1/health`. 318 pruebas unitarias en verde.
+- **Certificado de trazabilidad** (2026-12-28): PDF en inglés para el cliente, desde el embarque (paso Empaque, con correo) o el pedido
+  nacional: lotes despachados, origen (sin proveedor), días en bodega, aclimatación y cuarentena, medicación aplicada en sus acuarios
+  y alimentación registrada. Solo de lo real. Reglas en `docs/dominio/exportaciones.md#certificado-de-trazabilidad`.
+- Health check con Postgres en `/api/v1/health`. 328 pruebas unitarias en verde.
 - Producción: `docker-compose.prod.yml` (Caddy, web, api, postgres, backup), Dockerfiles, `.env.prod.example`.
 
 **Pendiente (por fases, ver `docs/dominio/modulos.md`)**: resto de Catálogos (datos extra de especie), Inventario (conteos, ajustes con aprobación, PDFs), Sanidad fase 2 (inventario y costo de insumos), Importaciones,

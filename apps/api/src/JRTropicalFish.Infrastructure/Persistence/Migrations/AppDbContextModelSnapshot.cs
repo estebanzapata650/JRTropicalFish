@@ -1893,7 +1893,7 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
 
                     b.ToTable("embarque_documentos", null, t =>
                         {
-                            t.HasCheckConstraint("ck_embarque_documentos_tipo", "tipo IN ('preinvoice', 'flete', 'orden_cargue', 'empaque', 'factura', 'nota_credito', 'balance', 'solicitud_aunap', 'packing_aduana', 'factura_aduana')");
+                            t.HasCheckConstraint("ck_embarque_documentos_tipo", "tipo IN ('preinvoice', 'flete', 'orden_cargue', 'empaque', 'factura', 'nota_credito', 'balance', 'solicitud_aunap', 'packing_aduana', 'factura_aduana', 'trazabilidad')");
                         });
                 });
 
@@ -2548,7 +2548,7 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
 
                     b.ToTable("embarque_envios", null, t =>
                         {
-                            t.HasCheckConstraint("ck_embarque_envios_tipo", "tipo_documento IN ('preinvoice', 'flete', 'orden_cargue', 'empaque', 'factura', 'nota_credito', 'balance', 'solicitud_aunap', 'packing_aduana', 'factura_aduana')");
+                            t.HasCheckConstraint("ck_embarque_envios_tipo", "tipo_documento IN ('preinvoice', 'flete', 'orden_cargue', 'empaque', 'factura', 'nota_credito', 'balance', 'solicitud_aunap', 'packing_aduana', 'factura_aduana', 'trazabilidad')");
                         });
                 });
 

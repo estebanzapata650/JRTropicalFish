@@ -60,6 +60,7 @@ export const DOCUMENTOS: { tipo: string; nombre: string; paraCliente: boolean }[
   { tipo: "solicitud_aunap", nombre: "Proforma", paraCliente: false },
   { tipo: "packing_aduana", nombre: "Packing list de aduana", paraCliente: false },
   { tipo: "factura_aduana", nombre: "Custom invoice", paraCliente: false },
+  { tipo: "trazabilidad", nombre: "Certificado de trazabilidad", paraCliente: true },
 ];
 
 export const nombreDocumento = (tipo: string) => DOCUMENTOS.find((d) => d.tipo === tipo)?.nombre ?? tipo;

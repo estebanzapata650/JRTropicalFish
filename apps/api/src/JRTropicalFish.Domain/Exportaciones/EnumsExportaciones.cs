@@ -59,8 +59,11 @@ public static class TiposDocumentoEmbarque
     /// <summary>Custom invoice: la factura real agrupada por especie AUNAP (mismos totales).</summary>
     public const string FacturaAduana = "factura_aduana";
 
+    /// <summary>Certificado de trazabilidad para el cliente: lotes despachados, tiempo en bodega, medicación y alimentación.</summary>
+    public const string Trazabilidad = "trazabilidad";
+
     public static readonly IReadOnlyList<string> Todos =
-        [Preinvoice, Flete, OrdenCargue, Empaque, Factura, NotaCredito, Balance, SolicitudAunap, PackingAduana, FacturaAduana];
+        [Preinvoice, Flete, OrdenCargue, Empaque, Factura, NotaCredito, Balance, SolicitudAunap, PackingAduana, FacturaAduana, Trazabilidad];
 
     /// <summary>Documentos para autoridades: salen de lo real y exigen que cada especie tenga código AUNAP.</summary>
     public static readonly IReadOnlyList<string> Autoridades = [SolicitudAunap, PackingAduana, FacturaAduana];

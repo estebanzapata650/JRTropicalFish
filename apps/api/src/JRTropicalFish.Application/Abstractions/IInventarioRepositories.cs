@@ -57,6 +57,12 @@ public interface ITablerosInventarioRepository
     Task<IReadOnlyList<CumplimientoCompraFila>> CumplimientoComprasAsync(DateOnly desde, DateOnly hasta, CancellationToken ct = default);
 
     Task<IReadOnlyList<PedidoClientePendienteFila>> PedidosClientePendientesAsync(CancellationToken ct = default);
+
+    /// <summary>Lotes despachados en el pedido, con tiempos medidos hasta el despacho.</summary>
+    Task<IReadOnlyList<TrazabilidadLoteFila>> TrazabilidadLotesAsync(Guid pedidoId, CancellationToken ct = default);
+
+    /// <summary>Medicación, fortalecimiento, alimentación y dieta de los lotes despachados en el pedido.</summary>
+    Task<IReadOnlyList<TrazabilidadSanidadFila>> TrazabilidadSanidadAsync(Guid pedidoId, CancellationToken ct = default);
 }
 
 public interface IComprasRepository

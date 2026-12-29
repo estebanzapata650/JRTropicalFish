@@ -3,6 +3,7 @@ using JRTropicalFish.Api.Comun;
 using JRTropicalFish.Application.Abstractions;
 using JRTropicalFish.Application.Comun;
 using JRTropicalFish.Application.Crm;
+using JRTropicalFish.Application.Exportaciones;
 using JRTropicalFish.Application.Inventario;
 using JRTropicalFish.Domain.Seguridad;
 using JRTropicalFish.Infrastructure.Auth;
@@ -140,8 +141,27 @@ public class ComprasController(ComprasService service) : ControllerBase
 /// <summary>Pedidos de cliente (enlazados a la venta del CRM) y su despacho.</summary>
 [ApiController]
 [Route("api/v1/pedidos")]
-public class PedidosClienteController(PedidoClienteService service, IUsuarioActual usuario) : CrmControllerBase(usuario)
+public class PedidosClienteController(PedidoClienteService service, CertificadoTrazabilidadService certificado, IUsuarioActual usuario)
+    : CrmControllerBase(usuario)
 {
+    /// <summary>
+    /// Certificado de trazabilidad (PDF, en inglés) de lo despachado: lotes, origen, tiempo en bodega, medicación y alimentación.
+    /// En exportación también sale con los documentos del embarque.
+    /// </summary>
+    [HttpGet("{id:guid}/trazabilidad")]
+    [RequierePermiso(Permisos.InventarioLeer)]
+    public async Task<IActionResult> Trazabilidad(Guid id, CancellationToken ct)
+    {
+        var resultado = await certificado.PdfAsync(id, Alcance, ct);
+        if (!resultado.Exitoso)
+        {
+            return ResultadoHttp.Error(resultado.Error!);
+        }
+
+        Response.Headers.CacheControl = "private, no-store";
+        return File(resultado.Valor.Contenido, "application/pdf", resultado.Valor.NombreArchivo);
+    }
+
     [HttpGet]
     [RequierePermiso(Permisos.InventarioLeer)]
     public async Task<IActionResult> Listar(CancellationToken ct) => Ok(await service.ListarAsync(Alcance, ct));

@@ -13,6 +13,8 @@
     <PackageReference Include="AWSSDK.S3" Version="4.0.102.4" />
     <PackageReference Include="ClosedXML" Version="0.105.0" />
     <PackageReference Include="Dapper" Version="2.1.79" />
+    <!-- Transitivo de System.IdentityModel.Tokens.Jwt; fijado por CVE-2026-128145 (DoS, corregido en 10.0.16). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="EFCore.NamingConventions" Version="10.0.1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.11">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

@@ -164,6 +164,12 @@ public class TablerosInventarioRepository(PostgresConnectionFactory conexiones) 
 
     public Task<IReadOnlyList<PedidoClientePendienteFila>> PedidosClientePendientesAsync(CancellationToken ct = default) =>
         ListarAsync<PedidoClientePendienteFila>("SELECT * FROM fn_pedidos_cliente_lineas_pendientes()", null, ct);
+
+    public Task<IReadOnlyList<TrazabilidadLoteFila>> TrazabilidadLotesAsync(Guid pedidoId, CancellationToken ct = default) =>
+        ListarAsync<TrazabilidadLoteFila>("SELECT * FROM fn_trazabilidad_pedido_lotes(@Id::uuid)", new { Id = pedidoId }, ct);
+
+    public Task<IReadOnlyList<TrazabilidadSanidadFila>> TrazabilidadSanidadAsync(Guid pedidoId, CancellationToken ct = default) =>
+        ListarAsync<TrazabilidadSanidadFila>("SELECT * FROM fn_trazabilidad_pedido_sanidad(@Id::uuid)", new { Id = pedidoId }, ct);
 }
 
 public class ComprasRepository(PostgresConnectionFactory conexiones) : RepositorioInventario(conexiones), IComprasRepository

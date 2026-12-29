@@ -469,22 +469,27 @@ public static class DocumentosEmbarque
 
     /// <summary>Documento al cliente: logo y datos de la empresa arriba, pie con el nombre (sin "generado por").</summary>
     private static InformeModelo Documento(DatosDocumento d, string titulo, string? subtitulo, IReadOnlyList<SeccionInforme> secciones) =>
-        new(titulo, subtitulo, d.Empresa.RazonSocial, d.GeneradoPor, d.AhoraUtc, secciones)
+        DocumentoCliente(d.Empresa, d.Logo, d.GeneradoPor, d.AhoraUtc, titulo, subtitulo, secciones);
+
+    /// <summary>El marco de todo documento al cliente (también el certificado de trazabilidad, que no siempre tiene embarque).</summary>
+    internal static InformeModelo DocumentoCliente(
+        DatosEmpresaInfo empresa, byte[]? logo, string generadoPor, DateTime ahoraUtc, string titulo, string? subtitulo, IReadOnlyList<SeccionInforme> secciones) =>
+        new(titulo, subtitulo, empresa.RazonSocial, generadoPor, ahoraUtc, secciones)
         {
-            Logo = d.Logo,
+            Logo = logo,
             EmpresaDatos =
             [
                 .. new[]
                 {
-                    d.Empresa.Nit is { } nit ? $"NIT: {nit}" : null,
-                    d.Empresa.Direccion,
-                    d.Empresa.CiudadPais,
-                    d.Empresa.Telefono is { } tel ? $"Tel: {tel}" : null,
-                    d.Empresa.Email is { } mail ? $"Email: {mail}" : null,
-                    d.Empresa.SitioWeb,
+                    empresa.Nit is { } nit ? $"NIT: {nit}" : null,
+                    empresa.Direccion,
+                    empresa.CiudadPais,
+                    empresa.Telefono is { } tel ? $"Tel: {tel}" : null,
+                    empresa.Email is { } mail ? $"Email: {mail}" : null,
+                    empresa.SitioWeb,
                 }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!),
             ],
-            Pie = string.Join(" · ", new[] { d.Empresa.RazonSocial, d.Empresa.SitioWeb }.Where(x => !string.IsNullOrWhiteSpace(x))),
+            Pie = string.Join(" · ", new[] { empresa.RazonSocial, empresa.SitioWeb }.Where(x => !string.IsNullOrWhiteSpace(x))),
             CodigoFormato = "PM-COM-VTA-005",
         };
 
@@ -535,8 +540,8 @@ public static class DocumentosEmbarque
         { Destacado = true };
 
     /// <summary>La despedida del libro: «Sincerely,», el firmante en negrita, su cargo, la dirección y los contactos.</summary>
-    private static SeccionDespedida Firma(DatosEmpresaInfo e) =>
-        new("Sincerely,", e.FirmanteNombre ?? e.RazonSocial,
+    internal static SeccionDespedida Firma(DatosEmpresaInfo e, string saludo = "Sincerely,") =>
+        new(saludo, e.FirmanteNombre ?? e.RazonSocial,
         [
             .. new[]
             {

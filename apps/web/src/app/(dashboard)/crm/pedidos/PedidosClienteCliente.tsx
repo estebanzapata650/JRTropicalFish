@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { History, Lock, Plus, Search, Truck } from "lucide-react";
+import { FileCheck, History, Lock, Plus, Search, Truck } from "lucide-react";
 import { DialogoMotivo } from "@/components/DialogoMotivo";
 import { Dialogo } from "@/components/Dialogo";
 import { HistorialRemoto } from "@/components/HistorialCambios";
@@ -579,6 +579,17 @@ function DetallePedido({
         >
           <History className="size-4" aria-hidden /> Historial
         </button>
+        {p.despachadas > 0 ? (
+          <a
+            href={`/archivos/pedidos/${p.id}/trazabilidad`}
+            target="_blank"
+            rel="noopener"
+            className={`${botonSecundarioClass} gap-2`}
+            aria-label={`Certificado de trazabilidad del pedido ${p.codigo}`}
+          >
+            <FileCheck className="size-4" aria-hidden /> Certificado de trazabilidad
+          </a>
+        ) : null}
         {puedeGestionar
           ? acciones.map((a) => (
               <button

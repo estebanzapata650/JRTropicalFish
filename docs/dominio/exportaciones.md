@@ -256,6 +256,39 @@ y datos desde la fila 17, columnas B…S.
 - **Código:** reglas en `ReglasInformeAunap` (con pruebas), datos en `fn_informe_aunap` y Excel en
   `GeneradorInformeAunapExcel` (ClosedXML, MIT; solo se usa ahí).
 
+## Certificado de trazabilidad
+
+Documento para el cliente, en inglés: *Traceability certificate*. Sale **solo de lo despachado** en el pedido de cliente; sin
+picking no hay certificado. Está en dos lugares:
+
+- **Exportación:** en el paso 5 «Empaque» del embarque, tipo `trazabilidad` (PDF, Excel y envío por correo o WhatsApp,
+  como los demás documentos).
+- **Venta nacional:** botón «Certificado de trazabilidad» en el pedido de cliente (`GET /api/v1/pedidos/{id}/trazabilidad`).
+
+Contenido, por cada lote despachado:
+
+- **Origen:** centro de acopio y cuenca. **No se muestra el proveedor.**
+- **Tiempos:** fecha de ingreso y de despacho, días en bodega, y días de aclimatación y de cuarentena. Se miden del kardex
+  solo hasta el despacho, con la misma lógica de `fn_lotes_tiempos`.
+- **Medicación:** lo aplicado en los acuarios donde estuvo el lote, mientras estuvo allí. Incluye el producto, el principio
+  activo, el tipo (*preventive* si viene de la profilaxis de llegada o de un protocolo preventivo, *treatment*,
+  *strengthening*) y los días agrupados en rangos. Decisión de la usuaria (2026-12-28): mostrar el producto aunque tenga
+  restricciones en el destino.
+- **Alimentación:** la dieta de la especie como plan; la del producto reemplaza la del grupo y los nombres de alimento se
+  traducen. Luego, las rondas registradas en Mi día y las horas entre la última comida y el despacho.
+
+Sin registros, el certificado lo dice («No medication was recorded…», «None recorded»). Nunca rellena con lo planeado,
+salvo la dieta, que va rotulada como plan.
+
+Los registros de Sanidad son por acuario: un tratamiento cuenta para todo lote que estuvo en ese acuario esas fechas, y el
+certificado lo aclara en las notas.
+
+**Código:**
+
+- datos: `fn_trazabilidad_pedido_lotes` y `fn_trazabilidad_pedido_sanidad` (migración `CertificadoTrazabilidad`);
+- armado: `CertificadoTrazabilidad` (con pruebas);
+- carga: `CertificadoTrazabilidadService`.
+
 ## Pendiente
 
 - **Con gerencia**: el informe ICA y el resumen para Siigo. Saldrán de los mismos datos reales. Falta confirmar el

@@ -134,6 +134,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<EmpaqueService>();
         services.AddScoped<ConfiguracionExportacionService>();
         services.AddScoped<EmbarqueService>();
+        services.AddScoped<CertificadoTrazabilidadService>();
         services.AddScoped<ComprasService>();
         services.AddScoped<PedidoClienteService>();
 

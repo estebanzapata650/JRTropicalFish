@@ -452,6 +452,22 @@ export function PasoEmpaque({
         puedeEnviar={puedeEnviar}
         onEnviado={setAviso}
       />
+      {d.pedido && d.pedido.despachadas > 0 ? (
+        <div className="flex flex-col gap-1.5 border-t border-borde pt-4">
+          <p className="text-sm font-medium">Certificado de trazabilidad</p>
+          <p className="text-xs text-texto-suave">
+            Para el cliente, en inglés: lotes despachados, origen, días en bodega, aclimatación y cuarentena, medicación
+            aplicada y alimentación registrada en Sanidad.
+          </p>
+          <BotonesDocumento
+            embarqueId={d.embarque.id}
+            tipo="trazabilidad"
+            correoCliente={d.clienteEmail} whatsappCliente={d.clienteWhatsapp}
+            puedeEnviar={puedeEnviar}
+            onEnviado={setAviso}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
