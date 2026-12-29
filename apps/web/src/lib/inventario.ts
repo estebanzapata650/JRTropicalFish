@@ -520,3 +520,67 @@ export function opcionesProducto(
       };
     });
 }
+
+// --- Semana de bodega ---
+
+export type SemanaDespacho = {
+  numero: number;
+  embarqueId: string;
+  codigo: string;
+  cliente: string;
+  destino: string;
+  pais: string;
+  estado: string;
+  fecha: string | null;
+  hora: string | null;
+  peces: number;
+  cajas: number;
+  visitaIcaFecha: string | null;
+  visitaIcaHora: string | null;
+  visitaIca: string | null;
+};
+
+export type SemanaLlegada = {
+  numero: number;
+  pedidoId: string;
+  pedidoCodigo: string;
+  procedencia: string;
+  proveedor: string;
+  fecha: string | null;
+  atrasada: boolean;
+  peces: number;
+  especies: number;
+};
+
+export type SemanaPendiente = {
+  numero: number;
+  id: string;
+  titulo: string;
+  fecha: string | null;
+  responsableId: string | null;
+  responsableNombre: string | null;
+  nota: string | null;
+  hecha: boolean;
+  hechaPor: string | null;
+  atrasada: boolean;
+};
+
+export type SemanaDia = {
+  fecha: string;
+  rutina: string | null;
+  despachos: number[];
+  preEmpaque: number[];
+  llegadas: number[];
+  pendientes: number[];
+  ica: number[];
+};
+
+export type SemanaBodega = {
+  lunes: string;
+  hoy: string;
+  despachos: SemanaDespacho[];
+  llegadas: SemanaLlegada[];
+  pendientes: SemanaPendiente[];
+  dias: SemanaDia[];
+  responsables: { id: string; nombre: string }[];
+};

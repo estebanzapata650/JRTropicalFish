@@ -209,6 +209,9 @@ public class Embarque : EntidadBase
 
     public DateOnly? FechaDespacho { get; set; }
 
+    /// <summary>Visita programada del ICA para inspeccionar el despacho (hora UTC). Se programa desde la semana de bodega.</summary>
+    public DateTime? VisitaIca { get; set; }
+
     /// <summary>Número de preinvoice ("2026-240": año y día del año, como en el Excel).</summary>
     public string? PreinvoiceNumero { get; set; }
 

@@ -145,12 +145,41 @@ Salen del kardex (`fn_lotes_tiempos`), sin estados nuevos:
 - La línea de tiempo del recorrido está pensada para sumar después la **bitácora** de enfermedad y
   alimentación como eventos del mismo lote.
 
+## Semana de bodega (`/inventario/semana`)
+
+Copia el tablero de la pared de bodega: arriba tres listas numeradas y abajo lunes a domingo con lo que toca cada día. Cada
+día muestra los números de las listas con su color (verde = despacho, azul = llegada, rojo = pendiente), siempre con texto.
+
+- **Despachos (verde)**: embarques no cancelados que salen en la semana. La fecha es `fecha_despacho` o, si no hay, el día del
+  vuelo en Bogotá. Se muestra la ciudad del cliente o, si no tiene, el país. Al final de la lista van los confirmados o empacados
+  que todavía no tienen fecha. El **pre-empaque** va el día anterior a la salida: un despacho del lunes siguiente se pre-empaca el
+  domingo de esta semana y por eso entra en la lista.
+- **Visita del ICA**: la inspección del ICA a un despacho. Se guarda en `embarques.visita_ica` (fecha y hora) y se programa o se
+  quita desde el despacho en la semana de bodega (`PUT /api/v1/inventario/semana/despachos/{id}/ica`, `inventario:operar`). No se
+  puede en un embarque cancelado o cerrado, y la fecha va de hace un mes a dentro de un año. El cambio queda en el historial del
+  embarque. En el día de la visita aparece «Visita ICA 09:00 · destino» con el número del despacho. Si la visita cae en esta semana,
+  el despacho entra en la lista aunque salga después. Una visita del ICA que no es de un despacho (por ejemplo, al predio) se anota
+  como pendiente.
+- **Llegadas (azul)**: pedidos a proveedor que siguen en camino, con la procedencia (centros de acopio de sus especies, como en el
+  planificador de sanidad). Entran los que llegan hasta el domingo, los atrasados y los que no tienen fecha. Lo ya recibido no aparece.
+- **Pendientes (rojo)**: tabla `tareas_bodega`. Cada pendiente tiene título, día (sin día = por programar), responsable (usuario
+  activo) y nota, y se marca como hecho indicando quién lo hizo y cuándo. Entran los no hechos de cualquier fecha y los hechos o
+  programados en la semana. Tiene auditoría, con el nombre del responsable y no su id, y borrado lógico. A diferencia de las tareas
+  del CRM, no está atado a un cliente.
+- **Rutina**: es la del tablero: alimentar lunes, miércoles y viernes (día por medio) y sifonear martes, jueves y sábado. Está fija en
+  `SemanaBodegaCalculo.Rutina`. Los carnívoros comen todos los días según su dieta.
+- La numeración se calcula al pedir la semana: despachos y llegadas por fecha (sin fecha al final) y pendientes por día y luego por
+  creación. No se guarda.
+- PDF horizontal para imprimir (`GET /api/v1/inventario/semana/pdf?semana=`).
+- Navegación: hasta 8 semanas atrás y 8 adelante.
+- Permisos: verla exige `inventario:leer`; crear, editar, marcar y eliminar pendientes exige `inventario:operar`.
+
 ## Permisos
 
 | Permiso | Qué permite |
 |---|---|
-| `inventario:leer` | Existencias, lotes, acuarios, movimientos, dashboard, ofertas y pedidos |
-| `inventario:operar` | Ubicar, trasladar, enfermo, aliviado, mortalidad |
+| `inventario:leer` | Existencias, lotes, acuarios, movimientos, dashboard, ofertas, pedidos y semana de bodega |
+| `inventario:operar` | Ubicar, trasladar, enfermo, aliviado, mortalidad y pendientes de la semana de bodega |
 | `inventario:ajustar` | Ajustes con motivo, saldo inicial y CRUD de acuarios |
 | `compras:gestionar` | Ofertas de proveedor y pedidos a proveedor |
 | `compras:recibir` | Recepciones (crean los lotes) |

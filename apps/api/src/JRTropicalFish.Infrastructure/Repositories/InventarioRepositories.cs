@@ -316,3 +316,37 @@ public class PedidoClienteRepository(PostgresConnectionFactory conexiones) : Rep
             },
             ct);
 }
+
+public class SemanaBodegaRepository(PostgresConnectionFactory conexiones) : RepositorioCrm(conexiones), ISemanaBodegaRepository
+{
+    public Task<IReadOnlyList<DespachoBodegaFila>> DespachosAsync(DateOnly desde, DateOnly hasta, CancellationToken ct = default) =>
+        ListarAsync<DespachoBodegaFila>("SELECT * FROM fn_semana_bodega_despachos(@Desde::date, @Hasta::date)", new { Desde = desde, Hasta = hasta }, ct);
+
+    public Task<IReadOnlyList<TareaBodegaFila>> TareasAsync(DateOnly desde, DateOnly hasta, CancellationToken ct = default) =>
+        ListarAsync<TareaBodegaFila>("SELECT * FROM fn_tareas_bodega_listar(@Desde::date, @Hasta::date)", new { Desde = desde, Hasta = hasta }, ct);
+
+    public Task<TareaBodegaFila?> TareaAsync(Guid id, CancellationToken ct = default) =>
+        UnoAsync<TareaBodegaFila>("SELECT * FROM fn_tarea_bodega_por_id(@Id::uuid)", new { Id = id }, ct);
+
+    public Task<IReadOnlyList<ResponsableBodegaFila>> ResponsablesAsync(CancellationToken ct = default) =>
+        ListarAsync<ResponsableBodegaFila>("SELECT * FROM fn_tareas_bodega_responsables()", null, ct);
+
+    public Task GuardarAsync(TareaBodega t, bool esNuevo, DateTime ahora, CancellationToken ct = default) =>
+        EjecutarAsync(
+            "CALL sp_tarea_bodega_guardar(@Id::uuid, @EsNuevo::boolean, @Titulo::text, @Fecha::date, @ResponsableId::uuid, @Nota::text, @Ahora::timestamptz)",
+            new { t.Id, EsNuevo = esNuevo, t.Titulo, t.Fecha, t.ResponsableId, t.Nota, Ahora = ahora }, ct);
+
+    public Task MarcarAsync(Guid id, bool hecha, string? usuarioNombre, DateTime ahora, CancellationToken ct = default) =>
+        EjecutarAsync("CALL sp_tarea_bodega_marcar(@Id::uuid, @Hecha::boolean, @Usuario::text, @Ahora::timestamptz)",
+            new { Id = id, Hecha = hecha, Usuario = usuarioNombre, Ahora = ahora }, ct);
+
+    public Task EliminarAsync(Guid id, DateTime ahora, CancellationToken ct = default) =>
+        EjecutarAsync("CALL sp_tarea_bodega_eliminar(@Id::uuid, @Ahora::timestamptz)", new { Id = id, Ahora = ahora }, ct);
+
+    public Task<EmbarqueVisitaIcaFila?> EmbarqueIcaAsync(Guid embarqueId, CancellationToken ct = default) =>
+        UnoAsync<EmbarqueVisitaIcaFila>("SELECT * FROM fn_embarque_visita_ica(@Id::uuid)", new { Id = embarqueId }, ct);
+
+    public Task ProgramarIcaAsync(Guid embarqueId, DateTime? visita, DateTime ahora, CancellationToken ct = default) =>
+        EjecutarAsync("CALL sp_embarque_visita_ica(@Id::uuid, @Visita::timestamptz, @Ahora::timestamptz)",
+            new { Id = embarqueId, Visita = visita, Ahora = ahora }, ct);
+}

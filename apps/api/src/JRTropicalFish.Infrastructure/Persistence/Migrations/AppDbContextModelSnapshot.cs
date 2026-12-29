@@ -2043,6 +2043,10 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("venta_id");
 
+                    b.Property<DateTime?>("VisitaIca")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("visita_ica");
+
                     b.HasKey("Id")
                         .HasName("pk_embarques");
 
@@ -3878,6 +3882,66 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_recepciones_lineas_cantidades", "recibida > 0 AND enferma >= 0 AND muerta >= 0 AND enferma + muerta <= recibida AND costo_unitario >= 0");
                         });
+                });
+
+            modelBuilder.Entity("JRTropicalFish.Domain.Inventario.TareaBodega", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<DateTime?>("EliminadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("eliminado_en");
+
+                    b.Property<DateOnly?>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<DateTime?>("HechaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hecha_en");
+
+                    b.Property<string>("HechaPor")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("hecha_por");
+
+                    b.Property<string>("Nota")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("nota");
+
+                    b.Property<Guid?>("ResponsableId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("responsable_id");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("titulo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tareas_bodega");
+
+                    b.HasIndex("Fecha")
+                        .HasDatabaseName("ix_tareas_bodega_fecha")
+                        .HasFilter("eliminado_en IS NULL");
+
+                    b.HasIndex("ResponsableId")
+                        .HasDatabaseName("ix_tareas_bodega_responsable_id");
+
+                    b.ToTable("tareas_bodega", (string)null);
                 });
 
             modelBuilder.Entity("JRTropicalFish.Domain.Maestros.Aerolinea", b =>
@@ -6740,6 +6804,15 @@ namespace JRTropicalFish.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_recepciones_lineas_recepciones_recepcion_id");
+                });
+
+            modelBuilder.Entity("JRTropicalFish.Domain.Inventario.TareaBodega", b =>
+                {
+                    b.HasOne("JRTropicalFish.Domain.Seguridad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("ResponsableId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_tareas_bodega_usuarios_responsable_id");
                 });
 
             modelBuilder.Entity("JRTropicalFish.Domain.Maestros.GrupoProducto", b =>

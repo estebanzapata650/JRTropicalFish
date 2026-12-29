@@ -86,7 +86,12 @@ cada tema está en `docs/`; aquí va lo necesario para no romper nada.
 - **Certificado de trazabilidad** (2026-12-28): PDF en inglés para el cliente, desde el embarque (paso Empaque, con correo) o el pedido
   nacional: lotes despachados, origen (sin proveedor), días en bodega, aclimatación y cuarentena, medicación aplicada en sus acuarios
   y alimentación registrada. Solo de lo real. Reglas en `docs/dominio/exportaciones.md#certificado-de-trazabilidad`.
-- Health check con Postgres en `/api/v1/health`. 328 pruebas unitarias en verde.
+- **Semana de bodega** (2026-12-29, `/inventario/semana`): el tablero de la pared de bodega. Despachos (verde, de los embarques, con
+  pre-empaque el día antes), llegadas (azul, de los pedidos a proveedor) y pendientes de bodega (rojo, tabla `tareas_bodega`)
+  numerados, y lunes a domingo con la rutina (alimentar lun/mié/vie, sifonear mar/jue/sáb) y la visita del ICA de cada despacho
+  (`embarques.visita_ica`). Incluye PDF para imprimir. Reglas en
+  `docs/dominio/inventario.md#semana-de-bodega-inventariosemana`.
+- Health check con Postgres en `/api/v1/health`. 334 pruebas unitarias en verde.
 - Producción: `docker-compose.prod.yml` (Caddy, web, api, postgres, backup), Dockerfiles, `.env.prod.example`.
 
 **Pendiente (por fases, ver `docs/dominio/modulos.md`)**: resto de Catálogos (datos extra de especie), Inventario (conteos, ajustes con aprobación, PDFs), Sanidad fase 2 (inventario y costo de insumos), Importaciones,

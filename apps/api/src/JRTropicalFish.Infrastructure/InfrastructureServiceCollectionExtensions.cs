@@ -119,6 +119,7 @@ public static class InfrastructureServiceCollectionExtensions
         // Inventario, compras y pedidos de cliente
         services.AddScoped<IInventarioRepository, InventarioRepository>();
         services.AddScoped<ITablerosInventarioRepository, TablerosInventarioRepository>();
+        services.AddScoped<ISemanaBodegaRepository, SemanaBodegaRepository>();
         services.AddScoped<IComprasRepository, ComprasRepository>();
         services.AddScoped<IPedidoClienteRepository, PedidoClienteRepository>();
         services.AddScoped<InventarioService>();
@@ -144,6 +145,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<SanidadMaestrosService>();
         services.AddScoped<SanidadService>();
         services.AddScoped<PlanificadorService>();
+        services.AddScoped<SemanaBodegaService>();
 
         return services;
     }

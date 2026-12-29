@@ -54,6 +54,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Acuario> Acuarios => Set<Acuario>();
     public DbSet<OfertaProveedor> OfertasProveedor => Set<OfertaProveedor>();
     public DbSet<PedidoProveedor> PedidosProveedor => Set<PedidoProveedor>();
+    public DbSet<TareaBodega> TareasBodega => Set<TareaBodega>();
     public DbSet<Recepcion> Recepciones => Set<Recepcion>();
     public DbSet<Lote> Lotes => Set<Lote>();
     public DbSet<Existencia> Existencias => Set<Existencia>();
@@ -777,6 +778,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(e => e.CapacidadLitros).HasPrecision(10, 2);
             entity.Property(e => e.Activo).HasDefaultValue(true);
             entity.HasIndex(e => e.Codigo).IsUnique();
+            entity.HasOne<Usuario>().WithMany().HasForeignKey(e => e.ResponsableId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<TareaBodega>(entity =>
+        {
+            entity.ToTable("tareas_bodega");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Titulo).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.Nota).HasMaxLength(500);
+            entity.Property(e => e.HechaPor).HasMaxLength(200);
+            entity.HasIndex(e => e.Fecha).HasFilter("eliminado_en IS NULL");
             entity.HasOne<Usuario>().WithMany().HasForeignKey(e => e.ResponsableId).OnDelete(DeleteBehavior.Restrict);
         });
 

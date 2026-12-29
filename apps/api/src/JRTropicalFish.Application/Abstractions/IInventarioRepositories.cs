@@ -117,3 +117,25 @@ public interface IPedidoClienteRepository
 
     Task<FallaBaseDatos?> DespacharAsync(Guid id, IReadOnlyList<SalidaDespacho> salidas, Operador operador, DateTime fecha, CancellationToken ct = default);
 }
+
+/// <summary>Semana de bodega: despachos de la semana y pendientes de bodega.</summary>
+public interface ISemanaBodegaRepository
+{
+    Task<IReadOnlyList<DespachoBodegaFila>> DespachosAsync(DateOnly desde, DateOnly hasta, CancellationToken ct = default);
+
+    Task<IReadOnlyList<TareaBodegaFila>> TareasAsync(DateOnly desde, DateOnly hasta, CancellationToken ct = default);
+
+    Task<TareaBodegaFila?> TareaAsync(Guid id, CancellationToken ct = default);
+
+    Task<IReadOnlyList<ResponsableBodegaFila>> ResponsablesAsync(CancellationToken ct = default);
+
+    Task GuardarAsync(TareaBodega t, bool esNuevo, DateTime ahora, CancellationToken ct = default);
+
+    Task MarcarAsync(Guid id, bool hecha, string? usuarioNombre, DateTime ahora, CancellationToken ct = default);
+
+    Task EliminarAsync(Guid id, DateTime ahora, CancellationToken ct = default);
+
+    Task<EmbarqueVisitaIcaFila?> EmbarqueIcaAsync(Guid embarqueId, CancellationToken ct = default);
+
+    Task ProgramarIcaAsync(Guid embarqueId, DateTime? visita, DateTime ahora, CancellationToken ct = default);
+}

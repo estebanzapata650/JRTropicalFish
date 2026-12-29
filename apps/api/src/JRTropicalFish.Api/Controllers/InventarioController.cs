@@ -240,3 +240,54 @@ public class TablerosInventarioController(TablerosInventarioService service, IUs
     [RequierePermiso(Permisos.InventarioLeer)]
     public async Task<IActionResult> Recorrido(Guid id, CancellationToken ct) => (await service.RecorridoAsync(id, ct)).ARespuesta();
 }
+
+/// <summary>Semana de bodega: despachos, llegadas y pendientes numerados, y lunes a domingo con la rutina.</summary>
+[ApiController]
+[Route("api/v1/inventario/semana")]
+public class SemanaBodegaController(SemanaBodegaService service) : ControllerBase
+{
+    /// <param name="semana">Cualquier día de la semana (yyyy-MM-dd); sin valor, la semana actual.</param>
+    [HttpGet]
+    [RequierePermiso(Permisos.InventarioLeer)]
+    public async Task<IActionResult> Semana([FromQuery] DateOnly? semana, CancellationToken ct) => Ok(await service.SemanaAsync(semana, ct));
+
+    [HttpGet("pdf")]
+    [RequierePermiso(Permisos.InventarioLeer)]
+    public async Task<IActionResult> Pdf([FromQuery] DateOnly? semana, CancellationToken ct)
+    {
+        var archivo = await service.PdfAsync(semana, ct);
+        return File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
+    }
+
+    [HttpGet("pendientes/{id:guid}/historial")]
+    [RequierePermiso(Permisos.InventarioLeer)]
+    public async Task<IActionResult> Historial(Guid id, CancellationToken ct) => (await service.HistorialAsync(id, ct)).ARespuesta();
+
+    /// <summary>Programa o quita (visita nula) la visita del ICA de un despacho.</summary>
+    [HttpPut("despachos/{id:guid}/ica")]
+    [RequierePermiso(Permisos.InventarioOperar)]
+    public async Task<IActionResult> ProgramarIca(Guid id, ProgramarVisitaIcaRequest request, CancellationToken ct) =>
+        (await service.ProgramarIcaAsync(id, request.Visita, ct)).ARespuesta();
+
+    [HttpPost("pendientes")]
+    [RequierePermiso(Permisos.InventarioOperar)]
+    public async Task<IActionResult> Crear(GuardarTareaBodegaRequest request, CancellationToken ct)
+    {
+        var resultado = await service.CrearAsync(request, ct);
+        return resultado.Exitoso ? StatusCode(StatusCodes.Status201Created, new { id = resultado.Valor }) : ResultadoHttp.Error(resultado.Error!);
+    }
+
+    [HttpPut("pendientes/{id:guid}")]
+    [RequierePermiso(Permisos.InventarioOperar)]
+    public async Task<IActionResult> Actualizar(Guid id, GuardarTareaBodegaRequest request, CancellationToken ct) =>
+        (await service.ActualizarAsync(id, request, ct)).ARespuesta();
+
+    [HttpPut("pendientes/{id:guid}/hecha")]
+    [RequierePermiso(Permisos.InventarioOperar)]
+    public async Task<IActionResult> Marcar(Guid id, MarcarTareaBodegaRequest request, CancellationToken ct) =>
+        (await service.MarcarAsync(id, request.Hecha, ct)).ARespuesta();
+
+    [HttpDelete("pendientes/{id:guid}")]
+    [RequierePermiso(Permisos.InventarioOperar)]
+    public async Task<IActionResult> Eliminar(Guid id, CancellationToken ct) => (await service.EliminarAsync(id, ct)).ARespuesta();
+}
