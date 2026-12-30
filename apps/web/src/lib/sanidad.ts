@@ -240,16 +240,24 @@ export type Llegada = {
   productoCodigo: string;
   productoNombre: string;
   cantidad: number;
-  acuarioId: string | null;
-  acuarioCodigo: string | null;
   llegada: string;
   porUbicar: boolean;
+  /** Lo sano que falta por ubicar (un lote se reparte en varios acuarios). */
+  sanosPorUbicar: number;
+  ubicaciones: UbicacionLlegada[];
   protocoloSugeridoId: string | null;
   protocoloSugerido: string | null;
-  tieneTratamiento: boolean;
   /** Centro de acopio del lote; «Sin región» si no tiene. */
   region: string;
   cuenca: string | null;
+};
+
+export type UbicacionLlegada = {
+  acuarioId: string;
+  acuarioCodigo: string | null;
+  condicion: "sano" | "enfermo";
+  cantidad: number;
+  tieneTratamiento: boolean;
 };
 
 export type Salida = {

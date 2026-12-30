@@ -18,10 +18,12 @@ import {
 } from "lucide-react";
 import { Dialogo } from "@/components/Dialogo";
 import { Campo } from "@/components/campos";
+import { SelectorMaestro } from "@/components/SelectorMaestro";
 import { PageHeader } from "@/components/PageHeader";
 import {
   botonPrimarioClass,
   botonSecundarioClass,
+  inputClass,
   textareaClass,
 } from "@/lib/estilos";
 import {
@@ -34,6 +36,7 @@ import {
   num,
   unidad,
   type Aplicacion,
+  type Llegada,
   type MiDia,
   type Ronda,
 } from "@/lib/sanidad";
@@ -43,7 +46,7 @@ import {
   crearTratamientoAction,
   omitirAction,
   registrarFortalecimientoAction,
-  ubicarAction,
+  repartirLlegadaAction,
 } from "./actions";
 import { InsigniaKit } from "./Insignias";
 
@@ -75,6 +78,59 @@ export function MiDiaCliente({
     texto: string;
   } | null>(null);
   const [omitiendo, setOmitiendo] = useState<Aplicacion | null>(null);
+  const [repartiendo, setRepartiendo] = useState<Llegada | null>(null);
+
+  // Profilaxis sugerida para cada acuario donde quedó el lote (sin tratamiento todavía).
+  const Profilaxis = (l: Llegada) => {
+    const acuariosLote = l.ubicaciones.filter(
+      (u, i, t) => t.findIndex((x) => x.acuarioId === u.acuarioId) === i,
+    );
+    if (acuariosLote.length === 0) return null;
+    if (!l.protocoloSugeridoId) {
+      return (
+        <p className="text-sm text-texto-suave">
+          Sin protocolo aprobado para esta especie.
+        </p>
+      );
+    }
+    if (!operar) {
+      return (
+        <p className="text-sm text-texto-suave">
+          Sugerido: {l.protocoloSugerido}
+        </p>
+      );
+    }
+    return (
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        {acuariosLote.map((u) =>
+          u.tieneTratamiento ? (
+            <p key={u.acuarioId} className="text-sm text-texto-suave">
+              {u.acuarioCodigo} ya tiene tratamiento.
+            </p>
+          ) : (
+            <button
+              key={u.acuarioId}
+              type="button"
+              disabled={pendiente}
+              className={botonGrandeSecundario}
+              onClick={() =>
+                correr(
+                  () =>
+                    crearTratamientoAction({
+                      acuarioId: u.acuarioId,
+                      protocoloId: l.protocoloSugeridoId,
+                    }),
+                  `Profilaxis iniciada en ${u.acuarioCodigo}.`,
+                )
+              }
+            >
+              Iniciar «{l.protocoloSugerido}» en {u.acuarioCodigo}
+            </button>
+          ),
+        )}
+      </div>
+    );
+  };
 
   const correr = (
     accion: () => Promise<{ error?: string; ok?: boolean }>,
@@ -247,56 +303,41 @@ export function MiDiaCliente({
                     </span>
                   </div>
                   <p className="text-xs text-texto-suave">
-                    {l.loteCodigo} · llegó {horaCorta(l.llegada)} ·{" "}
-                    {l.porUbicar ? "por ubicar" : `en ${l.acuarioCodigo}`}
+                    {l.loteCodigo} · llegó {horaCorta(l.llegada)}
+                    {l.sanosPorUbicar > 0
+                      ? ` · ${num(l.sanosPorUbicar, 0)} por ubicar`
+                      : ""}
                   </p>
-                  {l.porUbicar && ubicar ? (
-                    <UbicarLote
-                      acuarios={acuarios}
-                      disabled={pendiente}
-                      onUbicar={(acuario) =>
-                        correr(
-                          () => ubicarAction(l.loteId, acuario, l.cantidad),
-                          `${l.loteCodigo} ubicado.`,
-                        )
-                      }
-                    />
-                  ) : null}
-                  {!l.porUbicar && l.acuarioId ? (
-                    l.tieneTratamiento ? (
-                      <p className="text-sm text-texto-suave">
-                        El acuario ya tiene tratamiento.
-                      </p>
-                    ) : l.protocoloSugeridoId ? (
-                      operar ? (
-                        <button
-                          type="button"
-                          disabled={pendiente}
-                          className={botonGrande}
-                          onClick={() =>
-                            correr(
-                              () =>
-                                crearTratamientoAction({
-                                  acuarioId: l.acuarioId,
-                                  protocoloId: l.protocoloSugeridoId,
-                                }),
-                              `Profilaxis iniciada en ${l.acuarioCodigo}.`,
-                            )
-                          }
+                  {l.ubicaciones.length > 0 ? (
+                    <ul className="flex flex-wrap gap-1.5 text-xs">
+                      {l.ubicaciones.map((u) => (
+                        <li
+                          key={`${u.acuarioId}-${u.condicion}`}
+                          className={`rounded-full border px-2 py-0.5 tabular-nums ${
+                            u.condicion === "enfermo"
+                              ? "border-peligro text-peligro"
+                              : "border-borde text-texto"
+                          }`}
                         >
-                          Iniciar «{l.protocoloSugerido}» en {l.acuarioCodigo}
-                        </button>
-                      ) : (
-                        <p className="text-sm text-texto-suave">
-                          Sugerido: {l.protocoloSugerido}
-                        </p>
-                      )
-                    ) : (
-                      <p className="text-sm text-texto-suave">
-                        Sin protocolo aprobado para esta especie.
-                      </p>
-                    )
+                          {u.acuarioCodigo} · {num(u.cantidad, 0)}
+                          {u.condicion === "enfermo" ? " enfermos" : ""}
+                        </li>
+                      ))}
+                    </ul>
                   ) : null}
+                  {l.sanosPorUbicar > 0 && ubicar ? (
+                    <button
+                      type="button"
+                      disabled={pendiente}
+                      className={`${botonGrande} sm:self-start`}
+                      onClick={() => setRepartiendo(l)}
+                    >
+                      {l.ubicaciones.length > 0
+                        ? "Ubicar el resto"
+                        : "Ubicar o repartir"}
+                    </button>
+                  ) : null}
+                  {Profilaxis(l)}
                 </li>
               ))}
             </ul>
@@ -549,6 +590,44 @@ export function MiDiaCliente({
       </Bloque>
 
       <Dialogo
+        titulo={
+          repartiendo
+            ? `Ubicar ${repartiendo.loteCodigo} · ${repartiendo.productoCodigo}`
+            : "Ubicar"
+        }
+        abierto={repartiendo !== null}
+        onCerrar={() => setRepartiendo(null)}
+        ancho="max-w-lg"
+      >
+        {repartiendo ? (
+          <RepartirLlegada
+            key={repartiendo.loteId}
+            llegada={repartiendo}
+            acuarios={acuarios}
+            pendiente={pendiente}
+            onGuardar={(partes, muertos, causa) => {
+              const l = repartiendo;
+              iniciar(async () => {
+                const r = await repartirLlegadaAction(
+                  l.loteId,
+                  partes,
+                  muertos,
+                  causa,
+                );
+                if (r.error) {
+                  setMensaje({ tipo: "error", texto: r.error });
+                  return;
+                }
+                setRepartiendo(null);
+                setMensaje({ tipo: "ok", texto: `${l.loteCodigo} ubicado.` });
+                router.refresh();
+              });
+            }}
+          />
+        ) : null}
+      </Dialogo>
+
+      <Dialogo
         titulo={`No se hizo: ${omitiendo?.acuarioCodigo ?? ""}`}
         abierto={omitiendo !== null}
         onCerrar={() => setOmitiendo(null)}
@@ -724,37 +803,241 @@ function FilaRonda({
   );
 }
 
-function UbicarLote({
+type Parte = {
+  clave: number;
+  acuarioId: string;
+  cantidad: string;
+  condicion: "sano" | "enfermo";
+};
+
+/**
+ * Reparte lo sano por ubicar de un lote: varios acuarios (sanos o enfermos, p. ej. a un acuario hospital) y los muertos
+ * con su causa. Lo que no se reparte sigue por ubicar.
+ */
+function RepartirLlegada({
+  llegada,
   acuarios,
-  disabled,
-  onUbicar,
+  pendiente,
+  onGuardar,
 }: {
+  llegada: Llegada;
   acuarios: AcuarioOpcion[];
-  disabled: boolean;
-  onUbicar: (acuario: string) => void;
+  pendiente: boolean;
+  onGuardar: (
+    partes: {
+      acuarioId: string;
+      cantidad: number;
+      condicion: "sano" | "enfermo";
+    }[],
+    muertos: number,
+    causa: string,
+  ) => void;
 }) {
-  const [acuario, setAcuario] = useState("");
+  const total = llegada.sanosPorUbicar;
+  const [partes, setPartes] = useState<Parte[]>([
+    { clave: 0, acuarioId: "", cantidad: String(total), condicion: "sano" },
+  ]);
+  const [muertos, setMuertos] = useState("");
+  const [causa, setCausa] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const entero = (v: string) =>
+    /^\d+$/.test(v.trim()) ? Number(v.trim()) : NaN;
+  const usados =
+    partes.reduce((s, p) => s + (entero(p.cantidad) || 0), 0) +
+    (entero(muertos) || 0);
+  const quedan = total - usados;
+  const opciones = acuarios.map((a) => ({
+    id: a.id,
+    nombre: a.litros ? `${a.codigo} · ${num(a.litros, 0)} L` : a.codigo,
+  }));
+  const cambiar = (clave: number, cambio: Partial<Parte>) =>
+    setPartes((ps) =>
+      ps.map((p) => (p.clave === clave ? { ...p, ...cambio } : p)),
+    );
+
+  const guardar = () => {
+    const llenas = partes.filter((p) => p.acuarioId || p.cantidad.trim());
+    for (const p of llenas) {
+      if (!p.acuarioId)
+        return setError("Elige el acuario de cada fila (o borra la fila).");
+      const n = entero(p.cantidad);
+      if (!(n > 0))
+        return setError("Cada acuario lleva una cantidad mayor que cero.");
+    }
+    const m = muertos.trim() ? entero(muertos) : 0;
+    if (Number.isNaN(m) || m < 0)
+      return setError("Los muertos deben ser un número entero.");
+    if (llenas.length === 0 && m === 0)
+      return setError("Indica al menos un acuario o los muertos.");
+    if (quedan < 0) return setError(`Solo hay ${num(total, 0)} por ubicar.`);
+    setError(null);
+    onGuardar(
+      llenas.map((p) => ({
+        acuarioId: p.acuarioId,
+        cantidad: entero(p.cantidad),
+        condicion: p.condicion,
+      })),
+      m,
+      causa,
+    );
+  };
+
   return (
-    <div className="flex flex-col gap-2 sm:flex-row">
-      <SelectorBuscable
-        etiqueta="Acuario destino"
-        opciones={acuarios.map((a) => ({
-          id: a.id,
-          nombre: a.litros ? `${a.codigo} · ${num(a.litros, 0)} L` : a.codigo,
-        }))}
-        valor={acuario}
-        onChange={(v) => setAcuario(v)}
-        placeholder="Escribe para buscar…"
-      />
-      <button
-        type="button"
-        disabled={disabled || !acuario}
-        className={botonGrande}
-        onClick={() => onUbicar(acuario)}
+    <form
+      className="flex flex-col gap-6"
+      onSubmit={(e) => {
+        e.preventDefault();
+        guardar();
+      }}
+    >
+      <p className="text-sm text-texto-suave">
+        {llegada.productoNombre} ·{" "}
+        <strong className="text-texto">{num(total, 0)}</strong> sanos por
+        ubicar. Reparte en uno o varios acuarios; lo que no repartas sigue por
+        ubicar.
+      </p>
+
+      <fieldset className="flex flex-col gap-4">
+        <legend className="mb-2 text-sm font-semibold text-texto">
+          Acuarios
+        </legend>
+        {partes.map((p, i) => (
+          <div
+            key={p.clave}
+            className="flex flex-col gap-2 rounded-md border border-borde p-3"
+          >
+            <SelectorBuscable
+              etiqueta={`Acuario ${i + 1}`}
+              opciones={opciones}
+              valor={p.acuarioId}
+              onChange={(v) => cambiar(p.clave, { acuarioId: v })}
+              placeholder="Escribe para buscar…"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                inputMode="numeric"
+                aria-label={`Cantidad del acuario ${i + 1}`}
+                className={`${inputClass} h-12 w-28 tabular-nums`}
+                value={p.cantidad}
+                onChange={(e) => cambiar(p.clave, { cantidad: e.target.value })}
+                placeholder="Cantidad"
+              />
+              <div
+                role="radiogroup"
+                aria-label={`Condición del acuario ${i + 1}`}
+                className="flex overflow-hidden rounded-md border border-borde"
+              >
+                {(["sano", "enfermo"] as const).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    role="radio"
+                    aria-checked={p.condicion === c}
+                    onClick={() => cambiar(p.clave, { condicion: c })}
+                    className={`h-12 px-3 text-sm ${
+                      p.condicion === c
+                        ? c === "enfermo"
+                          ? "bg-peligro text-peligro-texto"
+                          : "bg-acento text-acento-texto"
+                        : "bg-superficie text-texto-suave"
+                    }`}
+                  >
+                    {c === "sano" ? "Sanos" : "Enfermos"}
+                  </button>
+                ))}
+              </div>
+              {partes.length > 1 ? (
+                <button
+                  type="button"
+                  className={`${botonSecundarioClass} h-12`}
+                  aria-label={`Quitar el acuario ${i + 1}`}
+                  onClick={() =>
+                    setPartes((ps) => ps.filter((x) => x.clave !== p.clave))
+                  }
+                >
+                  Quitar
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ))}
+        <button
+          type="button"
+          className={`${botonSecundarioClass} h-12 self-start`}
+          onClick={() =>
+            setPartes((ps) => [
+              ...ps,
+              {
+                clave: Math.max(...ps.map((x) => x.clave)) + 1,
+                acuarioId: "",
+                cantidad: quedan > 0 ? String(quedan) : "",
+                condicion: "sano",
+              },
+            ])
+          }
+        >
+          + Otro acuario
+        </button>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-4">
+        <legend className="mb-2 text-sm font-semibold text-texto">
+          Muertos
+        </legend>
+        <Campo label="Cantidad" htmlFor="muertos-llegada">
+          <input
+            id="muertos-llegada"
+            type="text"
+            inputMode="numeric"
+            className={`${inputClass} h-12 w-28 tabular-nums`}
+            value={muertos}
+            onChange={(e) => setMuertos(e.target.value)}
+            placeholder="0"
+          />
+        </Campo>
+        {entero(muertos) > 0 ? (
+          <Campo label="Causa" htmlFor="causa-llegada">
+            <SelectorMaestro
+              id="causa-llegada"
+              clave="causas-mortalidad"
+              valor={causa}
+              onChange={setCausa}
+              vacio="Sin causa identificada"
+              placeholder="Escribe la causa…"
+            />
+          </Campo>
+        ) : null}
+      </fieldset>
+
+      <p
+        role="status"
+        className={`rounded-md px-3 py-2 text-sm tabular-nums ${
+          quedan < 0
+            ? "bg-peligro/15 text-peligro"
+            : "bg-fondo-sutil text-texto"
+        }`}
       >
-        Ubicar
+        {quedan < 0
+          ? `Te pasaste por ${num(-quedan, 0)}: solo hay ${num(total, 0)} por ubicar.`
+          : quedan === 0
+            ? "Todo el lote queda repartido."
+            : `Quedan ${num(quedan, 0)} por ubicar.`}
+      </p>
+      {error ? (
+        <p role="alert" className="text-sm text-peligro">
+          {error}
+        </p>
+      ) : null}
+      <button
+        type="submit"
+        disabled={pendiente || quedan < 0}
+        className={botonGrande}
+      >
+        Guardar
       </button>
-    </div>
+    </form>
   );
 }
 

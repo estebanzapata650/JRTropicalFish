@@ -383,12 +383,18 @@ public class SanidadService(
             .Select(g =>
             {
                 var e = g.First();
-                var acuario = g.Select(x => x.AcuarioId).FirstOrDefault(a => a is not null);
                 var sugerido = ReglasSanidad.Sugerir(protocolos, e.ProductoId, e.GrupoId, e.CentroAcopioId, e.CuencaId, e.ZonaId);
+                var ubicaciones = g.Where(x => x.AcuarioId is not null)
+                    .Select(x => new UbicacionLlegada(
+                        x.AcuarioId!.Value, codigos.GetValueOrDefault(x.AcuarioId.Value), x.Condicion, x.Cantidad,
+                        porAcuario.TryGetValue(x.AcuarioId.Value, out var est) && est.Tratamiento is not null))
+                    .OrderBy(u => u.Condicion == Condiciones.Sano ? 0 : 1).ThenBy(u => u.AcuarioCodigo, StringComparer.Ordinal)
+                    .ToList();
                 return new LlegadaHoy(
-                    g.Key, e.LoteCodigo, e.ProductoCodigo, e.ProductoNombre, g.Sum(x => x.Cantidad), acuario,
-                    acuario is { } a ? codigos.GetValueOrDefault(a) : null, e.Llegada, g.Any(x => x.AcuarioId is null), sugerido?.Id, sugerido?.Nombre,
-                    acuario is { } conTanque && porAcuario.TryGetValue(conTanque, out var est) && est.Tratamiento is not null,
+                    g.Key, e.LoteCodigo, e.ProductoCodigo, e.ProductoNombre, g.Sum(x => x.Cantidad), e.Llegada,
+                    g.Any(x => x.AcuarioId is null),
+                    g.Where(x => x.AcuarioId is null && x.Condicion == Condiciones.Sano).Sum(x => x.Cantidad),
+                    ubicaciones, sugerido?.Id, sugerido?.Nombre,
                     string.IsNullOrWhiteSpace(e.CentroNombre) ? SinRegion : e.CentroNombre, e.CuencaNombre);
             })
             .OrderBy(l => l.Region == SinRegion ? 1 : 0).ThenBy(l => l.Region, StringComparer.CurrentCultureIgnoreCase)

@@ -102,6 +102,42 @@ export async function ubicarAction(loteId: string, acuarioId: string, cantidad: 
   );
 }
 
+/**
+ * Reparte lo sano por ubicar de un lote: varios acuarios (sanos o enfermos) y los muertos con su causa. Va en una sola
+ * petición: la API aplica todo o nada. Lo que no se reparte sigue por ubicar.
+ */
+export async function repartirLlegadaAction(
+  loteId: string,
+  partes: { acuarioId: string; cantidad: number; condicion: "sano" | "enfermo" }[],
+  muertos: number,
+  causa: string,
+) {
+  const desde = { loteId, acuarioOrigenId: null, condicionOrigen: "sano" };
+  const operaciones = [
+    ...partes.map((p) => ({
+      ...desde,
+      tipo: p.condicion === "enfermo" ? "enfermo" : "ubicacion",
+      acuarioDestinoId: p.acuarioId,
+      condicionDestino: p.condicion,
+      cantidad: p.cantidad,
+      nota: p.condicion === "enfermo" ? "Llegó enfermo" : null,
+    })),
+    // La causa (maestro) va al comienzo de la nota del kardex, como en Existencias.
+    ...(muertos > 0
+      ? [{
+          ...desde,
+          tipo: "mortalidad",
+          acuarioDestinoId: null,
+          condicionDestino: null,
+          cantidad: muertos,
+          nota: [causa.trim() ? `Causa: ${causa.trim()}` : "", "Al ubicar la llegada"].filter(Boolean).join(" · "),
+        }]
+      : []),
+  ];
+  if (operaciones.length === 0) return { error: "Indica al menos un acuario o los muertos." };
+  return ejecutar("/api/v1/inventario/operaciones", "POST", { operaciones }, "No se pudo ubicar el lote.");
+}
+
 export async function subirReporteAction(id: string, formData: FormData): Promise<EstadoFormulario> {
   const session = await getSession();
   if (!session) redirect("/login");

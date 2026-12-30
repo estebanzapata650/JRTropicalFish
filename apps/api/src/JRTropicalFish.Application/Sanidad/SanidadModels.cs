@@ -387,7 +387,9 @@ public sealed record RondaAlimentacion(
 
 /// <summary>
 /// Lote por ubicar o llegado hoy, con el protocolo aprobado que se le sugiere. <paramref name="Region"/> es el centro de
-/// acopio del lote (Mi día agrupa las llegadas por él); sin centro, «Sin región».
+/// acopio del lote (Mi día agrupa las llegadas por él); sin centro, «Sin región». Un lote se reparte en varios acuarios
+/// (y parte enfermo): <paramref name="SanosPorUbicar"/> es lo sano que falta por ubicar y <paramref name="Ubicaciones"/>
+/// dónde está ya.
 /// </summary>
 public sealed record LlegadaHoy(
     Guid LoteId,
@@ -395,15 +397,22 @@ public sealed record LlegadaHoy(
     string ProductoCodigo,
     string ProductoNombre,
     int Cantidad,
-    Guid? AcuarioId,
-    string? AcuarioCodigo,
     DateTime Llegada,
     bool PorUbicar,
+    int SanosPorUbicar,
+    IReadOnlyList<UbicacionLlegada> Ubicaciones,
     Guid? ProtocoloSugeridoId,
     string? ProtocoloSugerido,
-    bool TieneTratamiento,
     string Region,
     string? Cuenca);
+
+/// <summary>Parte de un lote ya ubicada: acuario, condición y si el acuario ya tiene tratamiento.</summary>
+public sealed record UbicacionLlegada(
+    Guid AcuarioId,
+    string? AcuarioCodigo,
+    string Condicion,
+    int Cantidad,
+    bool TieneTratamiento);
 
 public sealed record SalidaHoy(
     Guid PedidoId,
