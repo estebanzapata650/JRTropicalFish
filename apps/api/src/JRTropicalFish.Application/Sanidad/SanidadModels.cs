@@ -209,7 +209,9 @@ public sealed record SanidadExistenciaFila(
     int AyunoLlegadaHoras,
     Guid? ZonaId,
     string? ZonaColor,
-    int? ZonaHorasAyuno);
+    int? ZonaHorasAyuno,
+    string? CentroNombre = null,
+    string? CuencaNombre = null);
 
 public sealed record TratamientoVigenteFila(
     Guid Id,
@@ -383,7 +385,10 @@ public sealed record RondaAlimentacion(
     int TomasHoy,
     DateTime? UltimaToma);
 
-/// <summary>Lote por ubicar o llegado hoy, con el protocolo aprobado que se le sugiere.</summary>
+/// <summary>
+/// Lote por ubicar o llegado hoy, con el protocolo aprobado que se le sugiere. <paramref name="Region"/> es el centro de
+/// acopio del lote (Mi día agrupa las llegadas por él); sin centro, «Sin región».
+/// </summary>
 public sealed record LlegadaHoy(
     Guid LoteId,
     string LoteCodigo,
@@ -396,7 +401,9 @@ public sealed record LlegadaHoy(
     bool PorUbicar,
     Guid? ProtocoloSugeridoId,
     string? ProtocoloSugerido,
-    bool TieneTratamiento);
+    bool TieneTratamiento,
+    string Region,
+    string? Cuenca);
 
 public sealed record SalidaHoy(
     Guid PedidoId,

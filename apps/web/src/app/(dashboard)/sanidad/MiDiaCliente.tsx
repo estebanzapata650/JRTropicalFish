@@ -90,6 +90,31 @@ export function MiDiaCliente({
       if (!r.error) router.refresh();
     });
 
+  // Las llegadas vienen ordenadas por región (centro de acopio); se agrupan conservando ese orden.
+  const regiones: {
+    region: string;
+    cuenca: string | null;
+    lotes: MiDia["llegadas"];
+    peces: number;
+    porUbicar: number;
+  }[] = [];
+  for (const l of dia.llegadas) {
+    let g = regiones.find((x) => x.region === l.region);
+    if (!g) {
+      g = {
+        region: l.region,
+        cuenca: l.cuenca,
+        lotes: [],
+        peces: 0,
+        porUbicar: 0,
+      };
+      regiones.push(g);
+    }
+    g.lotes.push(l);
+    g.peces += l.cantidad;
+    if (l.porUbicar) g.porUbicar++;
+  }
+
   const pendientesMedicar = dia.medicacion.filter(
     (a) => a.estado === "pendiente",
   ).length;
@@ -179,73 +204,102 @@ export function MiDiaCliente({
         Icono={PackageOpen}
         vacio="No hay lotes por ubicar ni llegadas hoy."
       >
-        {dia.llegadas.map((l) => (
+        {regiones.map((r, i) => (
           <li
-            key={l.loteId}
-            className="flex flex-col gap-3 rounded-md border border-borde bg-superficie p-3"
+            key={r.region}
+            aria-labelledby={`region-${i}`}
+            className="flex flex-col gap-2 [&:not(:first-child)]:mt-3"
           >
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="text-base font-semibold text-texto">
-                {l.productoCodigo}{" "}
-                <span className="font-normal text-texto-suave">
-                  {l.productoNombre}
-                </span>
-              </p>
-              <span className="text-sm tabular-nums text-texto">
-                {num(l.cantidad, 0)} peces
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-borde pb-1">
+              <h3
+                id={`region-${i}`}
+                className="text-base font-semibold text-texto"
+              >
+                {r.region}
+                {r.cuenca ? (
+                  <span className="font-normal text-texto-suave">
+                    {" "}
+                    · {r.cuenca}
+                  </span>
+                ) : null}
+              </h3>
+              <span className="text-sm tabular-nums text-texto-suave">
+                {r.lotes.length} {r.lotes.length === 1 ? "especie" : "especies"}{" "}
+                · {num(r.peces, 0)} peces
+                {r.porUbicar > 0 ? ` · ${r.porUbicar} por ubicar` : ""}
               </span>
             </div>
-            <p className="text-xs text-texto-suave">
-              {l.loteCodigo} · llegó {horaCorta(l.llegada)} ·{" "}
-              {l.porUbicar ? "por ubicar" : `en ${l.acuarioCodigo}`}
-            </p>
-            {l.porUbicar && ubicar ? (
-              <UbicarLote
-                acuarios={acuarios}
-                disabled={pendiente}
-                onUbicar={(acuario) =>
-                  correr(
-                    () => ubicarAction(l.loteId, acuario, l.cantidad),
-                    `${l.loteCodigo} ubicado.`,
-                  )
-                }
-              />
-            ) : null}
-            {!l.porUbicar && l.acuarioId ? (
-              l.tieneTratamiento ? (
-                <p className="text-sm text-texto-suave">
-                  El acuario ya tiene tratamiento.
-                </p>
-              ) : l.protocoloSugeridoId ? (
-                operar ? (
-                  <button
-                    type="button"
-                    disabled={pendiente}
-                    className={botonGrande}
-                    onClick={() =>
-                      correr(
-                        () =>
-                          crearTratamientoAction({
-                            acuarioId: l.acuarioId,
-                            protocoloId: l.protocoloSugeridoId,
-                          }),
-                        `Profilaxis iniciada en ${l.acuarioCodigo}.`,
-                      )
-                    }
-                  >
-                    Iniciar «{l.protocoloSugerido}» en {l.acuarioCodigo}
-                  </button>
-                ) : (
-                  <p className="text-sm text-texto-suave">
-                    Sugerido: {l.protocoloSugerido}
+            <ul className="flex flex-col gap-2">
+              {r.lotes.map((l) => (
+                <li
+                  key={l.loteId}
+                  className="flex flex-col gap-3 rounded-md border border-borde bg-superficie p-3"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="text-base font-semibold text-texto">
+                      {l.productoCodigo}{" "}
+                      <span className="font-normal text-texto-suave">
+                        {l.productoNombre}
+                      </span>
+                    </p>
+                    <span className="text-sm tabular-nums text-texto">
+                      {num(l.cantidad, 0)} peces
+                    </span>
+                  </div>
+                  <p className="text-xs text-texto-suave">
+                    {l.loteCodigo} · llegó {horaCorta(l.llegada)} ·{" "}
+                    {l.porUbicar ? "por ubicar" : `en ${l.acuarioCodigo}`}
                   </p>
-                )
-              ) : (
-                <p className="text-sm text-texto-suave">
-                  Sin protocolo aprobado para esta especie.
-                </p>
-              )
-            ) : null}
+                  {l.porUbicar && ubicar ? (
+                    <UbicarLote
+                      acuarios={acuarios}
+                      disabled={pendiente}
+                      onUbicar={(acuario) =>
+                        correr(
+                          () => ubicarAction(l.loteId, acuario, l.cantidad),
+                          `${l.loteCodigo} ubicado.`,
+                        )
+                      }
+                    />
+                  ) : null}
+                  {!l.porUbicar && l.acuarioId ? (
+                    l.tieneTratamiento ? (
+                      <p className="text-sm text-texto-suave">
+                        El acuario ya tiene tratamiento.
+                      </p>
+                    ) : l.protocoloSugeridoId ? (
+                      operar ? (
+                        <button
+                          type="button"
+                          disabled={pendiente}
+                          className={botonGrande}
+                          onClick={() =>
+                            correr(
+                              () =>
+                                crearTratamientoAction({
+                                  acuarioId: l.acuarioId,
+                                  protocoloId: l.protocoloSugeridoId,
+                                }),
+                              `Profilaxis iniciada en ${l.acuarioCodigo}.`,
+                            )
+                          }
+                        >
+                          Iniciar «{l.protocoloSugerido}» en {l.acuarioCodigo}
+                        </button>
+                      ) : (
+                        <p className="text-sm text-texto-suave">
+                          Sugerido: {l.protocoloSugerido}
+                        </p>
+                      )
+                    ) : (
+                      <p className="text-sm text-texto-suave">
+                        Sin protocolo aprobado para esta especie.
+                      </p>
+                    )
+                  ) : null}
+                </li>
+              ))}
+            </ul>
           </li>
         ))}
       </Bloque>
@@ -411,13 +465,16 @@ export function MiDiaCliente({
               ) : null}
               {f.bloqueado ? (
                 <p className="flex items-center gap-1 text-sm text-advertencia-texto">
-                  <Ban className="size-4" aria-hidden /> En ayuno: hoy no va
-                  en el alimento.
+                  <Ban className="size-4" aria-hidden /> En ayuno: hoy no va en
+                  el alimento.
                 </p>
               ) : null}
               {f.hecho ? (
                 <p className="flex items-center gap-1 text-sm text-texto-suave">
-                  <CircleCheck className="size-4 text-exito-texto" aria-hidden />
+                  <CircleCheck
+                    className="size-4 text-exito-texto"
+                    aria-hidden
+                  />
                   Hecho por {f.usuarioNombre ?? "—"}
                 </p>
               ) : null}

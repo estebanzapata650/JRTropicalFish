@@ -29,6 +29,7 @@ public class SanidadService(
     public const string PrefijoTratamiento = "TRT";
     public const long TamanoMaximoReporteBytes = 10 * 1024 * 1024;
     private const string CarpetaReportes = "tratamiento";
+    private const string SinRegion = "Sin región";
 
     private Operador Operador => new(usuario.UsuarioId, usuario.Nombre);
 
@@ -387,9 +388,11 @@ public class SanidadService(
                 return new LlegadaHoy(
                     g.Key, e.LoteCodigo, e.ProductoCodigo, e.ProductoNombre, g.Sum(x => x.Cantidad), acuario,
                     acuario is { } a ? codigos.GetValueOrDefault(a) : null, e.Llegada, g.Any(x => x.AcuarioId is null), sugerido?.Id, sugerido?.Nombre,
-                    acuario is { } conTanque && porAcuario.TryGetValue(conTanque, out var est) && est.Tratamiento is not null);
+                    acuario is { } conTanque && porAcuario.TryGetValue(conTanque, out var est) && est.Tratamiento is not null,
+                    string.IsNullOrWhiteSpace(e.CentroNombre) ? SinRegion : e.CentroNombre, e.CuencaNombre);
             })
-            .OrderBy(l => l.PorUbicar ? 0 : 1).ThenBy(l => l.Llegada)
+            .OrderBy(l => l.Region == SinRegion ? 1 : 0).ThenBy(l => l.Region, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(l => l.PorUbicar ? 0 : 1).ThenBy(l => l.Llegada)
             .ToList();
 
         var medicamentos = (await maestros.MedicamentosAsync(ct)).ToDictionary(m => m.Id);

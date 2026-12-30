@@ -247,6 +247,9 @@ export type Llegada = {
   protocoloSugeridoId: string | null;
   protocoloSugerido: string | null;
   tieneTratamiento: boolean;
+  /** Centro de acopio del lote; «Sin región» si no tiene. */
+  region: string;
+  cuenca: string | null;
 };
 
 export type Salida = {

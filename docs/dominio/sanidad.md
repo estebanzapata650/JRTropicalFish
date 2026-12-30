@@ -205,7 +205,7 @@ Preventivo, en **borrador**: D1 ayuno + PRAZI (o kit naranja según zona), D2 ME
 
 | Pantalla | Para qué |
 |---|---|
-| **Mi día** | Celular del operario, botones de al menos 48 px. Tiene cinco bloques: llegadas (ubicar e iniciar la profilaxis sugerida), medicación con la dosis ya calculada y el kit, ronda de alimentación en verde y rojo, fortalecimiento y salidas de hoy y mañana. |
+| **Mi día** | Celular del operario, botones de al menos 48 px. Tiene cinco bloques: llegadas agrupadas por región (centro de acopio del lote y su cuenca, con especies, peces y cuántos faltan por ubicar; para ubicar e iniciar la profilaxis sugerida), medicación con la dosis ya calculada y el kit, ronda de alimentación en verde y rojo, fortalecimiento y salidas de hoy y mañana. |
 | **Tablero de acuarios** | Kanban `components/Tablero.tsx` en escritorio; chips por columna en móvil. Arrastrar solo hace la operación real: iniciar un protocolo, ubicar o terminar un tratamiento. |
 | **Tratamientos** | Ficha con las aplicaciones, terminar y cancelar, reporte PDF e historial. |
 | **Protocolos** | Pasos por día, aprobación. |
